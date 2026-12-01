@@ -102,10 +102,16 @@ function resolveProxyOrigin(configured: string | undefined) {
   }
 }
 
-export const SERVER_HOSTS: Servers =
+const selectedServerHosts: Servers =
   import.meta.env.MODE === 'development'
     ? selectLocalServers()
     : serverHostRemote;
+
+// Constitor patch P-2: a self-hosted build names its own identity broker's
+// logout URL. Unset keeps the hosts above.
+export const SERVER_HOSTS: Servers = import.meta.env.VITE_AUTH_LOGOUT_URL
+  ? { ...selectedServerHosts, 'auth-logout': import.meta.env.VITE_AUTH_LOGOUT_URL }
+  : selectedServerHosts;
 
 /**
  * The app talks to a self-contained local stack (`run_local`, `just stack`)

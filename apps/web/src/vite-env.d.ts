@@ -17,6 +17,14 @@ interface ImportMetaEnv {
    * Unset for `run_dev`, whose proxy shares cookies with the dev gateway.
    */
   readonly VITE_LOCAL_STACK?: string;
+  /**
+   * Constitor patch P-2: the name of the one identity provider of a
+   * self-hosted build. /login and /signup go straight to it; no other
+   * sign-in method is shown.
+   */
+  readonly VITE_SSO_ONLY_IDP?: string;
+  /** Constitor patch P-2: the identity broker's logout URL for this build. */
+  readonly VITE_AUTH_LOGOUT_URL?: string;
   readonly VITE_OTEL_EXPORTER_URL?: string;
   readonly VITE_OTEL_ENV?: string;
   readonly VITE_ENABLE_BROWSER_OTEL?: string;

@@ -22,6 +22,7 @@ import {
 } from './core/post-auth-target';
 import { ssoFallbackNotice } from './core/sso-fallback';
 import { createAppAuthContext } from './create-app-auth-context';
+import { useSsoLogin } from './useSsoLogin';
 import { AuthView } from './views/auth-view';
 
 /**
@@ -30,6 +31,9 @@ import { AuthView } from './views/auth-view';
  * into the app.
  */
 export function Login(props: { signupMode?: boolean }) {
+  // Constitor patch P-2: a build with one identity provider goes straight to it.
+  const onlyIdp = import.meta.env.VITE_SSO_ONLY_IDP;
+  if (onlyIdp) return <OnlyProviderLogin idp={onlyIdp} />;
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const email = typeof params.email === 'string' ? params.email : undefined;
@@ -73,6 +77,19 @@ export function Login(props: { signupMode?: boolean }) {
       />
     </AuthProvider>
   );
+}
+
+/**
+ * Constitor patch P-2: sign-in through the one configured identity provider.
+ * The SSO route keeps the original location, so the person lands where they
+ * started. No password, code or other provider is offered.
+ */
+function OnlyProviderLogin(props: { idp: string }) {
+  const ssoLogin = useSsoLogin();
+  onMount(() => {
+    void ssoLogin(props.idp);
+  });
+  return <OnboardingPending />;
 }
 
 /**
