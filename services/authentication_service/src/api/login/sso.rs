@@ -6,6 +6,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header::USER_AGENT},
     response::{IntoResponse, Redirect, Response},
 };
+use macro_env_var::maybe_env_vars;
 use macro_middleware::tracking::ClientIp;
 use model::response::ErrorResponse;
 use serde_utils::urlencode::UrlEncoded;
@@ -49,6 +50,25 @@ pub(crate) struct LoginQueryParams {
     fbc: Option<String>,
 }
 
+maybe_env_vars! {
+    /// Constitor patch P-1: comma-separated extra https hosts a self-hosted
+    /// deployment allows as SSO return targets, besides the built-in list.
+    struct SsoAllowedReturnHosts;
+}
+
+/// Constitor patch P-1: whether `host` is one of the configured return hosts.
+fn configured_return_host(host: Option<&str>) -> bool {
+    let Some(host) = host else { return false };
+    SsoAllowedReturnHosts::new().is_some_and(|hosts| host_listed(host, hosts.as_ref()))
+}
+
+fn host_listed(host: &str, list: &str) -> bool {
+    list.split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .any(|entry| entry.eq_ignore_ascii_case(host))
+}
+
 pub(crate) fn is_allowed_original_url(url: &Url) -> bool {
     let local_origin = match macro_env::Environment::new_or_prod() {
         macro_env::Environment::Local => Some(crate::api::utils::default_redirect_url()),
@@ -73,10 +93,12 @@ fn is_allowed_original_url_with_local_origin(url: &Url, local_origin: Option<&Ur
         "macro" => true,
         "tauri" => url.host_str() == Some("localhost"),
         "http" => matches!(url.host_str(), Some("localhost" | "tauri.localhost")),
-        "https" => matches!(
-            url.host_str(),
-            Some("localhost" | "tauri.localhost" | "dev.macro.com" | "macro.com" | "www.macro.com")
-        ),
+        "https" => {
+            matches!(
+                url.host_str(),
+                Some("localhost" | "tauri.localhost" | "dev.macro.com" | "macro.com" | "www.macro.com")
+            ) || configured_return_host(url.host_str())
+        }
         _ => false,
     }
 }
