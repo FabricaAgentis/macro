@@ -300,3 +300,15 @@ fn it_reads_meta_click_ids() {
     assert_eq!(query.fbp.as_deref(), Some("fb.1.2.3"));
     assert_eq!(query.fbc.as_deref(), Some("fb.1.4.Ab"));
 }
+
+#[test]
+fn configured_return_hosts_match_exact_hosts_only() {
+    let list = " macro.constitor.example , other.example ,";
+    assert!(host_listed("macro.constitor.example", list));
+    assert!(host_listed("MACRO.constitor.example", list));
+    assert!(host_listed("other.example", list));
+    assert!(!host_listed("evil.macro.constitor.example", list));
+    assert!(!host_listed("macro.constitor.example.evil", list));
+    assert!(!host_listed("", list));
+    assert!(!host_listed("macro.constitor.example", ""));
+}
