@@ -13,9 +13,12 @@ import { createFakeAuth } from '../tests/fake-auth-context';
 import { renderWithFakeAuth } from '../tests/render';
 import { OnlyIdpView } from './only-idp-view';
 
+const testOrigin = 'http://localhost:3000';
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  window.history.replaceState(window.history.state, '', `${testOrigin}/`);
 });
 
 const signedInWorld: Partial<FakeAuthWorld> = {
@@ -92,6 +95,25 @@ describe('an existing session', () => {
 });
 
 describe('a session code on the URL', () => {
+  it('reads ?token= from the address bar even when the router has not passed it yet', async () => {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${testOrigin}/app/welcome?token=from-url`
+    );
+    const { fake, startSso } = setup({
+      world: { sessionTokens: { 'from-url': 'owner@fa.test' } },
+    });
+
+    expect((await screen.findByTestId('signed-in')).textContent).toContain(
+      'owner@fa.test'
+    );
+    expect(fake.calls().filter((call) => call.startsWith('redeem:'))).toEqual([
+      'redeem:from-url',
+    ]);
+    expect(startSso).not.toHaveBeenCalled();
+  });
+
   it('is redeemed once and continues into the app, never restarting SSO', async () => {
     const { fake, startSso } = setup({
       token: 'code-1',

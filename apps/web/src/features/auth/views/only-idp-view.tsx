@@ -12,6 +12,7 @@ import {
 import { AuthButton } from '../components/form-fields';
 import { LoginCard } from '../components/login-card';
 import { type AuthUser, useAuthContext } from '../context/auth-context';
+import { sessionTokenFromLocation, sessionTokenParam } from '../core/email-code';
 import { createSessionIdentity } from '../primitives/session';
 
 /**
@@ -64,22 +65,38 @@ export function OnlyIdpView(props: {
   const context = useAuthContext();
   createSessionIdentity(context);
 
+  // Read `?token=` from the address bar on the first render, before effects
+  // run. `useSearchParams` can still be empty then; auto-starting SSO would
+  // strip the code and loop. The router value wins if it arrives later.
+  const tokenAtMount = sessionTokenFromLocation();
+  const code = () => sessionTokenParam(props.token) ?? tokenAtMount;
+
+  const dropTokenFromUrl = () => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('token')) return;
+    url.searchParams.delete('token');
+    window.history.replaceState(window.history.state, '', url);
+  };
+
   const [redemption, setRedemption] = createSignal<Redemption>('idle');
   const attempted = new Set<string>();
   createEffect(
     on(
-      () => props.token,
-      async (code) => {
-        if (!code || attempted.has(code)) return;
-        attempted.add(code);
+      () => code(),
+      async (sessionCode) => {
+        if (!sessionCode || attempted.has(sessionCode)) return;
+        attempted.add(sessionCode);
         setRedemption('redeeming');
         let redeemed = false;
         try {
-          redeemed = await context.redeemSessionToken(code);
+          redeemed = await context.redeemSessionToken(sessionCode);
         } catch (error) {
           console.error('Failed to redeem session code', error);
         }
         setRedemption(redeemed ? 'redeemed' : 'failed');
+        // Safe to drop now: redemption has finished (success or failure).
+        dropTokenFromUrl();
         if (!redeemed)
           context.notifyFailure('Sign-in failed. Please try again.');
       }
@@ -92,14 +109,14 @@ export function OnlyIdpView(props: {
   };
   const resolving = () => context.session().t === 'loading';
   const redeeming = () =>
-    redemption() === 'redeeming' || (!!props.token && redemption() === 'idle');
+    redemption() === 'redeeming' || (!!code() && redemption() === 'idle');
 
   // A failed redemption, or a redeemed code that left no session, is a reason
   // to stop; a refused sign-in (`sso_error`) only counts when no new code came.
   const failure = (): string | undefined => {
     if (redemption() === 'failed') return 'redeem-failed';
-    if (redemption() === 'redeemed') return 'not-signed-in';
-    if (!props.token && props.ssoError) return props.ssoError;
+    if (redemption() === 'redeemed' && !user()) return 'not-signed-in';
+    if (!code() && props.ssoError) return props.ssoError;
     return undefined;
   };
 
@@ -107,7 +124,11 @@ export function OnlyIdpView(props: {
   const start = () => fireAndForget(props.startSso(), 'auth');
   createEffect(() => {
     if (started()) return;
-    if (resolving() || user() || redeeming() || failure() !== undefined) return;
+    if (resolving() || user()) return;
+    // A code on the URL must be redeemed first; never auto-start or strip it.
+    if (code() || redeeming()) return;
+    // A refused return stays on the retry button until the person asks.
+    if (props.ssoError || failure() !== undefined) return;
     setStarted(true);
     start();
   });

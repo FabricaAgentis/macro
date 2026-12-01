@@ -14,7 +14,7 @@ import { useNavigate, useSearchParams } from '@solidjs/router';
 import { createMemo, onMount } from 'solid-js';
 import { match } from 'ts-pattern';
 import { AuthProvider, type AuthUser } from './context/auth-context';
-import { sessionTokenParam } from './core/email-code';
+import { sessionTokenFromLocation, sessionTokenParam } from './core/email-code';
 import {
   AGENT_SETUP_PATH,
   postAuthTarget,
@@ -39,7 +39,7 @@ export function Login(props: { signupMode?: boolean }) {
     return (
       <OnlyProviderLogin
         idp={onlyIdp}
-        token={sessionTokenParam(params.token)}
+        token={sessionTokenParam(params.token) ?? sessionTokenFromLocation()}
         ssoError={
           typeof params.sso_error === 'string' ? params.sso_error : undefined
         }
@@ -111,15 +111,13 @@ function OnlyProviderLogin(props: {
         token={props.token}
         ssoError={props.ssoError}
         startSso={() => {
-          // The return URL is this page's own URL: drop a stale error or code
-          // so the next return is judged on its own.
+          // Drop a stale sso_error so the next return is judged on its own.
+          // Leave ?token= alone: OnlyIdpView strips it only after redeem
+          // (GET /session/login/{code}) has finished. Stripping earlier
+          // restarted SSO before the session could start.
           const url = new URL(window.location.href);
-          if (
-            url.searchParams.has('sso_error') ||
-            url.searchParams.has('token')
-          ) {
+          if (url.searchParams.has('sso_error')) {
             url.searchParams.delete('sso_error');
-            url.searchParams.delete('token');
             window.history.replaceState(window.history.state, '', url);
           }
           return ssoLogin(props.idp);
