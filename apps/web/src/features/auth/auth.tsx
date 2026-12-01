@@ -31,10 +31,11 @@ import { AuthView } from './views/auth-view';
  * into the app.
  */
 export function Login(props: { signupMode?: boolean }) {
-  // Constitor patch P-2: a build with one identity provider goes straight to it.
-  const onlyIdp = import.meta.env.VITE_SSO_ONLY_IDP;
-  if (onlyIdp) return <OnlyProviderLogin idp={onlyIdp} />;
   const [params] = useSearchParams();
+  // Constitor patch P-2: a build with one identity provider goes straight to it. After a refused
+  // sign-in (sso_error) the page shows its notice instead, so a refused person does not loop.
+  const onlyIdp = import.meta.env.VITE_SSO_ONLY_IDP;
+  if (onlyIdp && typeof params.sso_error !== 'string') return <OnlyProviderLogin idp={onlyIdp} />;
   const navigate = useNavigate();
   const email = typeof params.email === 'string' ? params.email : undefined;
   const microsoftSignup = useFeatureFlag(enableMicrosoftSignup);
