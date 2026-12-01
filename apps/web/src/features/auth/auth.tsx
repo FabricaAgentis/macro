@@ -24,6 +24,7 @@ import { ssoFallbackNotice } from './core/sso-fallback';
 import { createAppAuthContext } from './create-app-auth-context';
 import { useSsoLogin } from './useSsoLogin';
 import { AuthView } from './views/auth-view';
+import { OnlyIdpView } from './views/only-idp-view';
 
 /**
  * /login and /signup. Once authenticated, first-time web users (desktop and
@@ -32,10 +33,19 @@ import { AuthView } from './views/auth-view';
  */
 export function Login(props: { signupMode?: boolean }) {
   const [params] = useSearchParams();
-  // Constitor patch P-2: a build with one identity provider goes straight to it. After a refused
-  // sign-in (sso_error) the page shows its notice instead, so a refused person does not loop.
+  // Constitor patch P-2: a build with one identity provider signs in through it only.
   const onlyIdp = import.meta.env.VITE_SSO_ONLY_IDP;
-  if (onlyIdp && typeof params.sso_error !== 'string') return <OnlyProviderLogin idp={onlyIdp} />;
+  if (onlyIdp)
+    return (
+      <OnlyProviderLogin
+        idp={onlyIdp}
+        token={sessionTokenParam(params.token)}
+        ssoError={
+          typeof params.sso_error === 'string' ? params.sso_error : undefined
+        }
+        redirect={readRedirectParam(params.redirect)}
+      />
+    );
   const navigate = useNavigate();
   const email = typeof params.email === 'string' ? params.email : undefined;
   const microsoftSignup = useFeatureFlag(enableMicrosoftSignup);
@@ -82,15 +92,45 @@ export function Login(props: { signupMode?: boolean }) {
 
 /**
  * Constitor patch P-2: sign-in through the one configured identity provider.
- * The SSO route keeps the original location, so the person lands where they
- * started. No password, code or other provider is offered.
+ * A session that exists goes to the app, a session code on the URL is redeemed,
+ * and SSO starts by itself only when signed out with neither. A refused or
+ * failed sign-in shows its message and a 'Retry via Constitor' button; there is
+ * no password, email-code or other provider. The SSO route keeps the original
+ * location, so the person lands where they started.
  */
-function OnlyProviderLogin(props: { idp: string }) {
+function OnlyProviderLogin(props: {
+  idp: string;
+  token?: string;
+  ssoError?: string;
+  redirect: unknown;
+}) {
   const ssoLogin = useSsoLogin();
-  onMount(() => {
-    void ssoLogin(props.idp);
-  });
-  return <OnboardingPending />;
+  return (
+    <AuthProvider value={createAppAuthContext()}>
+      <OnlyIdpView
+        token={props.token}
+        ssoError={props.ssoError}
+        startSso={() => {
+          // The return URL is this page's own URL: drop a stale error or code
+          // so the next return is judged on its own.
+          const url = new URL(window.location.href);
+          if (
+            url.searchParams.has('sso_error') ||
+            url.searchParams.has('token')
+          ) {
+            url.searchParams.delete('sso_error');
+            url.searchParams.delete('token');
+            window.history.replaceState(window.history.state, '', url);
+          }
+          return ssoLogin(props.idp);
+        }}
+        pending={() => <OnboardingPending />}
+        signedIn={(user) => (
+          <PostAuthGate user={user()} redirect={props.redirect} />
+        )}
+      />
+    </AuthProvider>
+  );
 }
 
 /**
