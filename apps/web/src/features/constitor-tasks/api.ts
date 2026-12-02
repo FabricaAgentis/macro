@@ -17,6 +17,8 @@ export type ConstitorTask = {
   title: string;
   status: string;
   number: number | null;
+  /** `T-12`: the platform's own label, so it is not read as a GitHub #number. */
+  label: string | null;
 };
 
 type BoardTask = {
@@ -24,6 +26,7 @@ type BoardTask = {
   title?: unknown;
   status?: unknown;
   company_os_number?: unknown;
+  company_os_label?: unknown;
 };
 
 export function toConstitorTask(raw: unknown): ConstitorTask | null {
@@ -41,12 +44,18 @@ export function toConstitorTask(raw: unknown): ConstitorTask | null {
     title: row.title,
     status: typeof row.status === 'string' ? row.status : '',
     number,
+    label:
+      typeof row.company_os_label === 'string' && row.company_os_label
+        ? row.company_os_label
+        : number === null
+          ? null
+          : `T-${number}`,
   };
 }
 
-/** `#12`, or an empty string when Company OS has not numbered the task. */
+/** `T-12`, or an empty string when Company OS has not numbered the task. */
 export function taskNumberLabel(task: Pick<ConstitorTask, 'number'>): string {
-  return task.number === null ? '' : `#${task.number}`;
+  return task.number === null ? '' : `T-${task.number}`;
 }
 
 /** Completed in Socius means "done by me, please review": in review, done or cancelled. */

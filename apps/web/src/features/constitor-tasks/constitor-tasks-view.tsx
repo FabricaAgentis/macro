@@ -1,7 +1,7 @@
 /**
  * constitor P-8 (constituo #1331): the task list in the Socius shell shows the
  * tenant's Company OS tasks instead of Macro's own task list. Functional only:
- * list, add, tick Completed (asks for review) and the #number.
+ * list, add, tick Completed (asks for review) and the T-number.
  */
 import { createResource, createSignal, For, Show } from 'solid-js';
 import {
@@ -22,13 +22,15 @@ export function ConstitorTasksView(props: { fetchImpl?: typeof fetch }) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
 
-  const run = async (work: () => Promise<void>) => {
+  const run = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
     setError('');
     try {
       await work();
+      return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -45,8 +47,8 @@ export function ConstitorTasksView(props: { fetchImpl?: typeof fetch }) {
     });
   };
 
-  const tick = (task: ConstitorTask) =>
-    run(async () => {
+  const tick = async (task: ConstitorTask, box: HTMLInputElement) => {
+    const ok = await run(async () => {
       const next = await tickCompleted(task.id, fetchImpl());
       mutate((rows) =>
         (rows ?? []).map((row) =>
@@ -54,6 +56,9 @@ export function ConstitorTasksView(props: { fetchImpl?: typeof fetch }) {
         )
       );
     });
+    // A refused tick (for example a task that was never run) leaves the box unticked.
+    if (!ok) box.checked = false;
+  };
 
   return (
     <section aria-label="Tasks" class="flex flex-col gap-3 p-4">
@@ -84,9 +89,11 @@ export function ConstitorTasksView(props: { fetchImpl?: typeof fetch }) {
                   aria-label={`Completed: ${task.title}`}
                   checked={isTicked(task)}
                   disabled={busy() || isTicked(task)}
-                  onChange={() => void tick(task)}
+                  onChange={(event) => void tick(task, event.currentTarget)}
                 />
-                <span class="tabular-nums">{taskNumberLabel(task)}</span>
+                <span class="tabular-nums">
+                  {task.label ?? taskNumberLabel(task)}
+                </span>
                 <span>{task.title}</span>
               </li>
             )}

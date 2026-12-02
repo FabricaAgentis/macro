@@ -53,8 +53,14 @@ describe('constitor P-8 tasks', () => {
         status: 'backlog',
         company_os_number: 3,
       })
-    ).toEqual({ id: 'a', title: 'A', status: 'backlog', number: 3 });
-    expect(taskNumberLabel({ number: 3 })).toBe('#3');
+    ).toEqual({
+      id: 'a',
+      title: 'A',
+      status: 'backlog',
+      number: 3,
+      label: 'T-3',
+    });
+    expect(taskNumberLabel({ number: 3 })).toBe('T-3');
     expect(taskNumberLabel({ number: null })).toBe('');
     expect(isTicked({ status: 'in_review' })).toBe(true);
     expect(isTicked({ status: 'backlog' })).toBe(false);
@@ -70,14 +76,14 @@ describe('constitor P-8 tasks', () => {
       },
     ]);
     render(() => <ConstitorTasksView fetchImpl={fetchImpl} />);
-    await screen.findByText('#1');
+    await screen.findByText('T-1');
     expect(screen.getByText('Call the supplier back')).toBeTruthy();
 
     fireEvent.input(screen.getByLabelText('New task'), {
       target: { value: 'Send the quote' },
     });
     fireEvent.click(screen.getByText('Add'));
-    await screen.findByText('#2');
+    await screen.findByText('T-2');
 
     fireEvent.click(screen.getByLabelText('Completed: Call the supplier back'));
     await waitFor(() =>
@@ -119,5 +125,34 @@ describe('constitor P-8 tasks', () => {
     expect(tick?.url).toBe(
       `${CONSTITOR_API_ORIGIN}/api/v1/company/tasks/t-1/review`
     );
+  });
+
+  it('shows the platform reason when a task cannot go to review and leaves it unticked', async () => {
+    const reason =
+      'This Task has not been run yet, so Company OS cannot move it to review.';
+    const fetchImpl = (async (_url: string, init: RequestInit) =>
+      (init.method ?? 'GET') === 'GET'
+        ? Response.json({
+            items: [
+              {
+                id: 't-1',
+                title: 'Never run',
+                status: 'backlog',
+                company_os_label: 'T-4',
+              },
+            ],
+          })
+        : Response.json(
+            { error: reason },
+            { status: 409 }
+          )) as unknown as typeof fetch;
+    render(() => <ConstitorTasksView fetchImpl={fetchImpl} />);
+    await screen.findByText('T-4');
+    fireEvent.click(screen.getByLabelText('Completed: Never run'));
+    expect((await screen.findByRole('alert')).textContent).toBe(reason);
+    expect(
+      (screen.getByLabelText('Completed: Never run') as HTMLInputElement)
+        .checked
+    ).toBe(false);
   });
 });
