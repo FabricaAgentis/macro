@@ -1028,7 +1028,7 @@ function readCell(
       formatted = formatExcelNumber(cell.numberFormat, number);
     } catch {
       warning =
-        'This Excel number format cannot be displayed in Macro. Its value and original format are retained for export.';
+        'This Excel number format cannot be displayed in Socius. Its value and original format are retained for export.';
     }
   }
   return {
