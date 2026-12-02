@@ -7,8 +7,9 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-visual"
     />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#FFFFFF" />
-    <meta name="description" content="Macro AI Workspace" />
+    <meta name="theme-color" content="#F6F4EF" />
+    <meta name="description" content="Socius" />
+    <title>Socius</title>
     <meta name="macro-bundle-build" content="__MACRO_BUNDLE_BUILD__" />
     <link
       rel="shortcut icon"
@@ -41,9 +42,9 @@
     -->
     <style>
       #boot-shell {
-        --bs-page: #0e0e0e;
-        --bs-panel: #121212;
-        --bs-ink: oklch(1 0 0);
+        --bs-page: #0f1824;
+        --bs-panel: #16202e;
+        --bs-ink: #f6f4ef;
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
         position: fixed;
         inset: 0;
@@ -57,9 +58,9 @@
       }
       @media (prefers-color-scheme: light) {
         #boot-shell {
-          --bs-page: oklch(0.964 0 0);
-          --bs-panel: oklch(1 0 0);
-          --bs-ink: oklch(0.16 0 0);
+          --bs-page: #f6f4ef;
+          --bs-panel: #fbfaf8;
+          --bs-ink: #16202e;
         }
       }
       #boot-shell[data-leaving] {
@@ -87,7 +88,7 @@
         width: 44px;
         height: 44px;
         margin: auto;
-        fill: color-mix(in oklch, var(--bs-ink) 18%, transparent);
+        color: var(--bs-ink);
       }
       /* Touch devices have no rail. */
       @media (pointer: coarse) {
@@ -127,7 +128,7 @@
         }
         if (localStorage.getItem("macro:login") !== "true") {
           shell.style.background = "var(--bs-page)";
-          shell.innerHTML = `<svg class="bs-mark" viewBox="0 0 24 24"><path d="m6.25 4.038-2.242.879v5.818l-1.756-1.658-2.242.879v6.677c0 .257.106.502.292.678l2.794 2.642 2.244-.879v-5.818l7.084 6.697 2.244-.879v-5.818l7.086 6.698 2.24-.879v-6.677c0-.257-.104-.502-.292-.678l-8.124-7.682-2.244.879v5.818z"/></svg>`;
+          shell.innerHTML = `<svg class="bs-mark" viewBox="0 0 128 128"><path d="M92.24 89.43 A38 38 0 1 1 92.24 38.57" fill="none" stroke="currentColor" stroke-width="16"/><rect x="84" y="55" width="18" height="18" rx="3" fill="#BD6A42"/></svg>`;
         } else {
           shell.innerHTML = `<div class="bs-rail"></div><div class="bs-content"></div>`;
         }

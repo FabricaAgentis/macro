@@ -1,28 +1,28 @@
 import type { ThemeV3 } from '../types/themeTypes';
 
-/** Neutral outer background and inset content surfaces with a muted blue accent. */
+/** Neutral outer background and inset content surfaces with a Constitor brand palette (ink, copper, chalk) — Constitor branding, JM 2 dec 12:32. */
 export const macroDarkTheme = {
   id: 'Macro Dark',
   name: 'Macro Dark',
   version: 3,
   mode: 'dark',
   colorTokens: {
-    'surface-0': '#0e0e0e',
-    'surface-1': '#121212',
+    'surface-0': '#0f1824',
+    'surface-1': '#16202e',
     'surface-2':
       'color-mix(in oklch, var(--color-surface-0) 95%, var(--color-content-0))',
     'surface-3':
       'color-mix(in oklch, var(--color-surface-0) 93%, var(--color-content-0))',
     'surface-4':
       'color-mix(in oklch, var(--color-surface-0) 91%, var(--color-content-0))',
-    'content-0': 'oklch(1 0 21deg)',
-    'content-1': 'oklch(0.83 0 21deg)',
-    'content-2': 'oklch(0.75 0 21deg)',
-    'content-3': 'oklch(0.63 0 21deg)',
-    'content-4': 'oklch(0.55 0 21deg)',
+    'content-0': '#f6f4ef',
+    'content-1': '#f6f4ef',
+    'content-2': '#c7cdd4',
+    'content-3': '#c7cdd4',
+    'content-4': '#5b6673',
     edge: 'var(--color-surface-4)',
     'edge-muted': 'var(--color-surface-2)',
-    accent: 'oklch(0.7 0.12 250deg)',
+    accent: '#bd6a42',
     red: 'oklch(0.75 0.2 25.331deg)',
     orange: 'oklch(0.75 0.2 47.604deg)',
     amber: 'oklch(0.75 0.2 70.08deg)',
@@ -61,6 +61,6 @@ export const macroDarkTheme = {
     warning: 'var(--color-amber)',
     failure: 'var(--color-red)',
     // Keep mobile glass at its original lightness, independent of the page base.
-    chrome: 'oklch(0.2 0 0deg)',
+    chrome: 'color-mix(in oklch, var(--color-surface-1) 92%, var(--color-content-0))',
   },
 } satisfies ThemeV3;
