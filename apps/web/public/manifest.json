@@ -1,6 +1,6 @@
 {
-  "short_name": "Macro",
-  "name": "Macro",
+  "short_name": "Socius",
+  "name": "Socius",
   "icons": [
     {
       "src": "./macro-favicon.svg",
@@ -10,6 +10,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#16202E",
+  "background_color": "#F6F4EF"
 }
