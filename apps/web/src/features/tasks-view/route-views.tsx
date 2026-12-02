@@ -1,3 +1,4 @@
+import { ConstitorTasksView } from '@app/features/constitor-tasks/constitor-tasks-view';
 import type { ProjectSection } from '@app/features/projects/core/project';
 import { useOpenProjectTask } from '@app/features/projects/open-project-task';
 import { ProjectBreadcrumb } from '@app/features/projects/project-breadcrumb';
@@ -28,7 +29,6 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Show } from 'solid-js';
 import { TasksDetailView } from './components/TasksDetailView';
 import { projectDetailSearch } from './project-detail-search';
-import { TasksView } from './tasks-view';
 import { TasksViewSkeleton } from './tasks-view-skeleton';
 import { returnToTime, type TasksTimeView } from './time-view';
 
@@ -58,8 +58,9 @@ export const TasksRouteView = withAuth(() => {
       detailFallback={<TasksLegacyRouteView />}
     >
       {/* Each dock destination restores its own entry state on activation. */}
+      {/* constitor P-8: the tenant's Company OS tasks instead of Macro's own list. */}
       <Show keyed when={workspaceKey()}>
-        {(_workspaceKey) => <TasksView />}
+        {(_workspaceKey) => <ConstitorTasksView />}
       </Show>
     </AppView>
   );
