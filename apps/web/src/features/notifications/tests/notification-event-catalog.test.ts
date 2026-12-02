@@ -23,7 +23,7 @@ describe('the notification settings a person is offered', () => {
     expect(labels(false)).toContain('Routine runs');
   });
 
-  it('leaves out Macro computer events while those are off', () => {
+  it('leaves out Socius computer events while those are off', () => {
     expect(labels(true, true)).toContain('Computer agent sign-ins');
     expect(labels(true, false)).not.toContain('Computer agent sign-ins');
     expect(labels(true, false)).toContain('Agent pings');

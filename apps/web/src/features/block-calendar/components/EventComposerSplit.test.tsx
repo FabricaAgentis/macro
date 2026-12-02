@@ -124,7 +124,7 @@ afterEach(() => {
   mocks.close.mockClear();
 });
 
-it('defaults a new event to a Macro call', () => {
+it('defaults a new event to a Socius call', () => {
   render(() => <EventComposerSplit />);
   expect(screen.getByLabelText('Conference').textContent).toBe('macro');
 });

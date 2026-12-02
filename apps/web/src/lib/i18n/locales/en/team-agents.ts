@@ -82,15 +82,15 @@ export default {
   removeFailed: "Couldn't remove {{name}}. Try again.",
   connectClaudeTitle: 'Connect {{name}} to your Claude plan',
   connectClaudeBody:
-    '{{name}} uses your Claude Pro or Max plan instead of Macro credits, starting with its next task.',
+    '{{name}} uses your Claude Pro or Max plan instead of Socius credits, starting with its next task.',
   connectClaudeFootnote:
     "Only {{name}}'s computer keeps this sign-in. Revoke it any time in claude.ai settings.",
   claudeSignedIn: '{{name}} now uses your Claude plan',
-  claudeCredits: 'Claude: Macro credits',
+  claudeCredits: 'Claude: Socius credits',
   claudeSignedInState: 'Claude: your plan',
   claudeExpired: 'Claude sign-in expired',
-  useCreditsTitle: 'Switch {{name}} to Macro credits?',
+  useCreditsTitle: 'Switch {{name}} to Socius credits?',
   useCreditsBody:
-    "{{name}} signs out of Claude and runs on your team's Macro credits.",
-  useCreditsFailed: "Couldn't switch {{name}} to Macro credits. Try again.",
+    "{{name}} signs out of Claude and runs on your team's Socius credits.",
+  useCreditsFailed: "Couldn't switch {{name}} to Socius credits. Try again.",
 };

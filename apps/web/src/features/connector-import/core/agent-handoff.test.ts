@@ -10,28 +10,28 @@ describe('agent import handoff', () => {
     )!;
     const handoff = agentImportHandoff(crm, salesforce);
     expect(handoff.input).toBe(
-      'Import my most recent companies and contacts from Salesforce into the Macro CRM.'
+      'Import my most recent companies and contacts from Salesforce into the Socius CRM.'
     );
     expect(handoff.instructions).toContain('ask which ones to bring over');
     expect(handoff.instructions).toContain('CreateCompany');
     expect(handoff.instructions).toContain('never edit or delete');
   });
 
-  it("imports HubSpot through Macro's CRM importer", () => {
+  it("imports HubSpot through Socius's CRM importer", () => {
     const crm = IMPORT_CATEGORIES.crm;
     const hubspot = crm.providers.find((p) => p.appSlug === 'hubspot')!;
     const handoff = agentImportHandoff(crm, hubspot);
-    expect(handoff.input).toBe('Import my HubSpot CRM into Macro.');
+    expect(handoff.input).toBe('Import my HubSpot CRM into Socius.');
     expect(handoff.instructions).toContain('ImportFromHubspot');
     expect(handoff.instructions).not.toContain('CreateCompany');
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });
 
-  it("imports the Notion workspace through Macro's importer", () => {
+  it("imports the Notion workspace through Socius's importer", () => {
     const files = IMPORT_CATEGORIES.files;
     const notion = files.providers.find((p) => p.appSlug === 'notion')!;
     const handoff = agentImportHandoff(files, notion);
-    expect(handoff.input).toBe('Import my Notion workspace into Macro.');
+    expect(handoff.input).toBe('Import my Notion workspace into Socius.');
     expect(handoff.instructions).toContain('ImportFromNotion');
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });

@@ -236,7 +236,7 @@ export function createGraphqlSoupWebSocketUrlResolver({
   return async () => {
     if (bearerTokenAuth) {
       const apiToken = await getApiToken();
-      if (!apiToken) throw new Error('No Macro API token');
+      if (!apiToken) throw new Error('No Socius API token');
       return buildGraphqlSoupWebSocketUrl(dssHost, apiToken);
     }
 

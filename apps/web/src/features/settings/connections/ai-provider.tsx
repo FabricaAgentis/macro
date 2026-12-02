@@ -88,18 +88,18 @@ export function AiProviderPage(props: {
 
   const askDisconnect = () =>
     setDisconnect({
-      title: 'Disconnect from Macro',
+      title: 'Disconnect from Socius',
       // GitHub's connection is the account link, which other features use.
       body:
         props.provider === 'github'
-          ? 'Disconnect GitHub? This unlinks your GitHub account from Macro, which pull request features also use.'
+          ? 'Disconnect GitHub? This unlinks your GitHub account from Socius, which pull request features also use.'
           : `Disconnect ${copy.title}?`,
       onConfirm: () =>
         remove.mutate(
           { key },
           {
             onSuccess: () =>
-              toast.success(`Disconnected ${copy.title} from Macro`),
+              toast.success(`Disconnected ${copy.title} from Socius`),
             onError: () => toast.failure('Failed to disconnect'),
           }
         ),
@@ -115,7 +115,7 @@ export function AiProviderPage(props: {
       onBack={view.closeProvider}
       backLabel="Integrations"
     >
-      <SettingsSection title="Macro AI">
+      <SettingsSection title="Socius AI">
         <SettingsCard>
           <IntegrationRow
             icon={providerIcon(props.provider)}

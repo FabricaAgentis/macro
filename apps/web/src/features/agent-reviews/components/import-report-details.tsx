@@ -313,7 +313,8 @@ export function ImportReportDetails(props: {
               </For>
             </ul>
             <p>
-              For these references, Macro used the first tab returned by Notion.
+              For these references, Socius used the first tab returned by
+              Notion.
             </p>
             <SampleHint
               shown={props.details.tabChoices.length}

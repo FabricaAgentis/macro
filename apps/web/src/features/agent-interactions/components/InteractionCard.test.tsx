@@ -82,11 +82,11 @@ describe('InteractionCard', () => {
       <InteractionCard
         request={formQuestion}
         controller={value}
-        agentName="Macro"
+        agentName="Socius"
       />
     ));
     const card = within(view.getByRole('region', { name: 'Agent question' }));
-    card.getByText('Macro is asking');
+    card.getByText('Socius is asking');
     card.getByText('Waiting for you');
     card.getByText('Which colour should the header use?');
     fireEvent.click(card.getByRole('radio', { name: /Blue/ }));
@@ -161,7 +161,11 @@ describe('InteractionCard', () => {
       },
     };
     const view = render(() => (
-      <InteractionCard request={request} controller={value} agentName="Macro" />
+      <InteractionCard
+        request={request}
+        controller={value}
+        agentName="Socius"
+      />
     ));
     const region = view.getByRole('region', { name: 'Agent question' });
     const card = within(region);
@@ -207,7 +211,11 @@ describe('InteractionCard', () => {
       request: { kind: 'form', schema: features },
     };
     const view = render(() => (
-      <InteractionCard request={request} controller={value} agentName="Macro" />
+      <InteractionCard
+        request={request}
+        controller={value}
+        agentName="Socius"
+      />
     ));
     const card = within(view.getByRole('region', { name: 'Agent question' }));
     const submit = card.getByRole('button', { name: 'Submit' });

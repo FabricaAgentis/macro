@@ -3,7 +3,7 @@ import type { ThemeV3 } from '../types/themeTypes';
 /** Neutral light surfaces with white controls and the Constitor brand palette (ink, copper, chalk) — Constitor branding, JM 2 dec 12:32. */
 export const macroLightTheme = {
   id: 'Macro Light',
-  name: 'Macro Light',
+  name: 'Socius Light',
   version: 3,
   mode: 'light',
   colorTokens: {

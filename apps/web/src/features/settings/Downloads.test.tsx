@@ -139,7 +139,7 @@ describe('Downloads desktop installers', () => {
     render(() => <Downloads />);
 
     expect(downloadLinks()).toEqual([]);
-    expect(screen.getByText('Get Macro on your phone.')).toBeTruthy();
+    expect(screen.getByText('Get Socius on your phone.')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'iPhone' })).toBeTruthy();
   });
 });

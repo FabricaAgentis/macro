@@ -150,7 +150,7 @@ describe('a session code on the URL', () => {
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      "Sign-in was accepted, but Macro couldn't start your session."
+      "Sign-in was accepted, but Socius couldn't start your session."
     );
     expect(fake.notifications()).toContain('Sign-in failed. Please try again.');
     expect(startSso).not.toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe('a session code on the URL', () => {
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      "Sign-in finished, but Macro didn't get a session."
+      "Sign-in finished, but Socius didn't get a session."
     );
     expect(startSso).not.toHaveBeenCalled();
   });
@@ -227,7 +227,7 @@ describe('a refused sign-in (sso_error)', () => {
   });
 
   it.each([
-    ['admin_consent_required', 'needs an admin to approve Macro'],
+    ['admin_consent_required', 'needs an admin to approve Socius'],
     ['cancelled', 'Sign-in was cancelled.'],
   ])('explains %s', async (ssoError, text) => {
     setup({ ssoError });

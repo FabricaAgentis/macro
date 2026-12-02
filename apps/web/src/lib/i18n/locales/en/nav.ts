@@ -70,26 +70,26 @@ export default {
   updateAvailable: 'Update available',
   updateNewVersionTitle: 'New version available',
   updateWebDescription:
-    'A new version of Macro is ready. Reload the page to use it.',
+    'A new version of Socius is ready. Reload the page to use it.',
   updateWebFailedLoadDescription:
-    "Part of Macro couldn't load because a new version is out. Reload the page to use it.",
+    "Part of Socius couldn't load because a new version is out. Reload the page to use it.",
   updateReload: 'Reload',
   updateReadyTitle: 'Update ready',
   updateBundleDescription:
-    'A new version of the Macro desktop app has downloaded. Update to start using it.',
+    'A new version of the Socius desktop app has downloaded. Update to start using it.',
   updateAction: 'Update',
   updateDesktopReadyTitle: 'Desktop app update ready',
   updateNativeDescription:
-    'Restart Macro to install it, or keep working and it installs when you quit.',
+    'Restart Socius to install it, or keep working and it installs when you quit.',
   updateRestartAndUpdate: 'Restart and update',
   updateNativePreparingDescription:
-    'Saving your work before Macro restarts to install the update.',
+    'Saving your work before Socius restarts to install the update.',
   updatePreparingRestart: 'Preparing to restart…',
   updateDesktopFailedTitle: "Couldn't install the desktop app update",
   updateNativeFailedDownloadingDescription:
-    'Macro is still on the version you had. The update is downloading again so you can try again.',
+    'Socius is still on the version you had. The update is downloading again so you can try again.',
   updateNativeFailedDescription:
-    'Macro is still on the version you had. Restart Macro to try installing the update again.',
+    'Socius is still on the version you had. Restart Socius to try installing the update again.',
   updateDownloading: 'Downloading…',
   updateTryAgain: 'Try again',
 };
