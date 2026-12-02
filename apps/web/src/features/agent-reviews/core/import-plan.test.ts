@@ -206,7 +206,7 @@ describe('setShared', () => {
   });
 });
 
-describe('already in Macro', () => {
+describe('already in Socius', () => {
   const copy = (by: string) => ({
     by,
     entityId: `doc-${by}`,
@@ -250,7 +250,7 @@ describe('already in Macro', () => {
     expect(volumeLabel(importVolume(withCopies, []))).toBe('40 tasks');
     expect(planCounts(withCopies).pages).toBe(4);
     expect(alreadyInMacroSummary(withCopies)).toBe(
-      '2 already in Macro (imported by ana@acme.com, bo@acme.com)'
+      '2 already in Socius (imported by ana@acme.com, bo@acme.com)'
     );
     expect(alreadyInMacroSummary(entries)).toBe('');
   });
@@ -397,7 +397,7 @@ describe('importReviewPhase', () => {
     expect(failureCopy('write', 'notion', 'access_lost')).toEqual({
       headline: "Couldn't finish this import.",
       detail:
-        'Notion no longer accepts Macro’s connection. Reconnect Notion, then plan the import again.',
+        'Notion no longer accepts Socius’s connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('write', 'jira', null).detail).toBeNull();
@@ -407,13 +407,13 @@ describe('importReviewPhase', () => {
     expect(failureCopy('plan', 'notion', 'access_lost')).toEqual({
       headline: "Couldn't plan this import.",
       detail:
-        'Notion no longer accepts Macro’s connection. Reconnect Notion, then plan the import again.',
+        'Notion no longer accepts Socius’s connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('plan', 'notion', 'connection_unavailable')).toEqual({
       headline: "Couldn't plan this import.",
       detail:
-        'Macro couldn’t use your Notion connection. Reconnect Notion, then plan the import again.',
+        'Socius couldn’t use your Notion connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('plan', 'linear', null)).toEqual({
@@ -550,7 +550,7 @@ describe('planTotals', () => {
       { label: 'Databases', value: '1 (405 rows)' },
       { label: 'Task lists', value: '1 (40 tasks)' },
       { label: 'Skipped', value: '1' },
-      { label: 'Already in Macro', value: '1' },
+      { label: 'Already in Socius', value: '1' },
     ]);
   });
 });

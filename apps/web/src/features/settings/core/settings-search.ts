@@ -355,7 +355,7 @@ const SETTINGS: Setting[] = [
   },
   {
     tab: 'Agent',
-    title: 'Connect to the Macro MCP server',
+    title: 'Connect to the Socius MCP server',
     keywords: 'claude chatgpt external client url setup',
   },
   {

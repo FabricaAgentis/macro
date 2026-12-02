@@ -25,13 +25,13 @@ export function onlyIdpErrorMessage(
 ): string {
   switch (reason) {
     case 'admin_consent_required':
-      return 'Your organisation needs an admin to approve Macro before you can sign in.';
+      return 'Your organisation needs an admin to approve Socius before you can sign in.';
     case 'cancelled':
       return 'Sign-in was cancelled.';
     case 'redeem-failed':
-      return "Sign-in was accepted, but Macro couldn't start your session.";
+      return "Sign-in was accepted, but Socius couldn't start your session.";
     case 'not-signed-in':
-      return "Sign-in finished, but Macro didn't get a session. Please try again.";
+      return "Sign-in finished, but Socius didn't get a session. Please try again.";
     default:
       return "That sign-in didn't go through.";
   }

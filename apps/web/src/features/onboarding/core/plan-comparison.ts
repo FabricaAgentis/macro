@@ -37,7 +37,7 @@ export const PLAN_COMPARISON = [
     feature: 'Email branding',
     short: 'Watermark',
     values: {
-      free: '“Sent with Macro”',
+      free: '“Sent with Socius”',
       premium: 'No watermark',
       business: 'No watermark',
       max: 'No watermark',

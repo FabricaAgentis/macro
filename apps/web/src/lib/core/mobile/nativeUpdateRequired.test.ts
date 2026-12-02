@@ -13,9 +13,11 @@ describe('requireNativeUpdate', () => {
   it('keeps the first reason, so the request is shown once', () => {
     expect(nativeUpdateRequired()).toBeUndefined();
 
-    requireNativeUpdate('Update Macro to use the local cache.');
-    requireNativeUpdate('Update Macro to sync drafts.');
+    requireNativeUpdate('Update Socius to use the local cache.');
+    requireNativeUpdate('Update Socius to sync drafts.');
 
-    expect(nativeUpdateRequired()).toBe('Update Macro to use the local cache.');
+    expect(nativeUpdateRequired()).toBe(
+      'Update Socius to use the local cache.'
+    );
   });
 });

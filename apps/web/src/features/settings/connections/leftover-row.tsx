@@ -31,7 +31,7 @@ export function leftoverCategories(leftover: Leftover): string[] {
 }
 
 const AGENT_APP_DESCRIPTION =
-  'Agents can use this app when you ask them to. Nothing is copied into Macro.';
+  'Agents can use this app when you ask them to. Nothing is copied into Socius.';
 
 export function LeftoverRow(props: { leftover: Leftover }) {
   const [disconnect, setDisconnect] = createSignal<DisconnectConfirm | null>(
@@ -61,7 +61,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
       { key: props.leftover.key },
       {
         onSuccess: () =>
-          toast.success(connected ? 'Disconnected from Macro' : 'Removed'),
+          toast.success(connected ? 'Disconnected from Socius' : 'Removed'),
         onError: () =>
           toast.failure(
             connected ? 'Failed to disconnect' : 'Failed to remove'
@@ -73,7 +73,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
 
   const askRemove = (connected: boolean) =>
     setDisconnect({
-      title: connected ? 'Disconnect from Macro' : 'Remove',
+      title: connected ? 'Disconnect from Socius' : 'Remove',
       body: connected
         ? `Disconnect ${props.leftover.title}?`
         : `Remove ${props.leftover.title}?`,

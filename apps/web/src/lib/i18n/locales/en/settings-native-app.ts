@@ -1,5 +1,5 @@
 export default {
-  description: 'The version of Macro on this device and its updates.',
+  description: 'The version of Socius on this device and its updates.',
   aboutTitle: 'About',
   version: 'Version',
   build: 'Build',

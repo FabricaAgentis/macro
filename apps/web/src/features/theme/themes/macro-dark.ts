@@ -3,7 +3,7 @@ import type { ThemeV3 } from '../types/themeTypes';
 /** Neutral outer background and inset content surfaces with a Constitor brand palette (ink, copper, chalk) — Constitor branding, JM 2 dec 12:32. */
 export const macroDarkTheme = {
   id: 'Macro Dark',
-  name: 'Macro Dark',
+  name: 'Socius Dark',
   version: 3,
   mode: 'dark',
   colorTokens: {

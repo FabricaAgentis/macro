@@ -483,7 +483,7 @@ export function alreadyInMacroSummary(entries: ImportPlanEntry[]): string {
   const copies = alreadyInMacro(entries);
   if (copies.length === 0) return '';
   const by = [...new Set(copies.map((entry) => entry.alreadyImported.by))];
-  return `${copies.length} already in Macro (imported by ${by.join(', ')})`;
+  return `${copies.length} already in Socius (imported by ${by.join(', ')})`;
 }
 
 /** Objects the import will write once approved. */
@@ -606,7 +606,7 @@ export function planTotals(
         }
       : null,
     skipped > 0 ? { label: 'Skipped', value: `${skipped}` } : null,
-    already > 0 ? { label: 'Already in Macro', value: `${already}` } : null,
+    already > 0 ? { label: 'Already in Socius', value: `${already}` } : null,
   ].filter((total): total is ImportTotal => total !== null);
 }
 
@@ -895,18 +895,18 @@ export function failureCopy(
     .with(
       'not_found',
       () =>
-        `${name} said something in the plan is missing or isn’t shared with Macro.`
+        `${name} said something in the plan is missing or isn’t shared with Socius.`
     )
-    .with('forbidden', () => `${name} doesn’t let Macro read part of it.`)
+    .with('forbidden', () => `${name} doesn’t let Socius read part of it.`)
     .with(
       'access_lost',
       () =>
-        `${name} no longer accepts Macro’s connection. Reconnect ${name}, then plan the import again.`
+        `${name} no longer accepts Socius’s connection. Reconnect ${name}, then plan the import again.`
     )
     .with(
       'connection_unavailable',
       () =>
-        `Macro couldn’t use your ${name} connection. Reconnect ${name}, then plan the import again.`
+        `Socius couldn’t use your ${name} connection. Reconnect ${name}, then plan the import again.`
     )
     .with(
       'not_connected',
@@ -927,7 +927,7 @@ export function failureCopy(
       () =>
         'It stopped before it finished. Start it again to pick up what is left.'
     )
-    .with('internal', () => 'Something went wrong on Macro’s side. Try again.')
+    .with('internal', () => 'Something went wrong on Socius’s side. Try again.')
     .with(null, () => null)
     .exhaustive();
   return {

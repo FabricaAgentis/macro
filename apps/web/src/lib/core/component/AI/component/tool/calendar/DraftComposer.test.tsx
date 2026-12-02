@@ -134,7 +134,7 @@ vi.mock('@app/features/calendar/views/composer/AgentComposer', async () => {
             type="button"
             onClick={() => controller.setField('conference', 'macro')}
           >
-            Pick Macro call
+            Pick Socius call
           </button>
           <button
             disabled={!model.canSave() || model.formIsDisabled()}
@@ -471,20 +471,20 @@ describe('AI calendar draft account selection', () => {
   );
 });
 
-describe('AI calendar draft Macro calls', () => {
+describe('AI calendar draft Socius calls', () => {
   it('opens on the conferencing the agent drafted', () => {
     showDraft(undefined, { addMacroCall: true });
     expect(screen.getByLabelText('Conference').textContent).toBe('macro');
   });
 
-  it('executes the tool with addMacroCall when the user picks a Macro call', async () => {
+  it('executes the tool with addMacroCall when the user picks a Socius call', async () => {
     showDraft(undefined, {
       attendees: [{ email: 'guest@example.com' }],
       addConference: false,
     });
     expect(screen.getByLabelText('Conference').textContent).toBe('none');
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Pick Macro call' })
+      screen.getByRole('button', { name: 'Pick Socius call' })
     );
     expect(screen.getByLabelText('Conference').textContent).toBe('macro');
     await fireEvent.click(screen.getByRole('button', { name: 'Create event' }));

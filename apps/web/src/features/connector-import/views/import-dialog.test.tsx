@@ -84,12 +84,12 @@ describe('connector import dialog', () => {
     {
       appSlug: 'jira',
       name: 'Jira',
-      input: 'Import my Jira workspace into Macro.',
+      input: 'Import my Jira workspace into Socius.',
     },
     {
       appSlug: 'clickup',
       name: 'ClickUp',
-      input: 'Import my ClickUp workspace into Macro.',
+      input: 'Import my ClickUp workspace into Socius.',
     },
   ])(
     'connects $name, then hands its import to a chat',
@@ -141,7 +141,7 @@ describe('connector import dialog', () => {
     await waitFor(() => expect(open()).toBe(false));
     expect(context.startAgentImport).toHaveBeenCalledWith(
       expect.objectContaining({
-        input: 'Import my Notion workspace into Macro.',
+        input: 'Import my Notion workspace into Socius.',
         instructions: expect.stringContaining('ImportFromNotion'),
       })
     );
