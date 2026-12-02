@@ -1,27 +1,27 @@
 import type { ThemeV3 } from '../types/themeTypes';
 
-/** Neutral light surfaces with white controls and the shared Macro blue accent. */
+/** Neutral light surfaces with white controls and the Constitor brand palette (ink, copper, chalk) — Constitor branding, JM 2 dec 12:32. */
 export const macroLightTheme = {
   id: 'Macro Light',
   name: 'Macro Light',
   version: 3,
   mode: 'light',
   colorTokens: {
-    'surface-0': '#f5f5f5',
-    'surface-1': '#fcfcfc',
+    'surface-0': '#f6f4ef',
+    'surface-1': '#fbfaf8',
     'surface-2': '#ffffff',
     'surface-3': '#ffffff',
     'surface-4': '#ffffff',
-    'content-0': 'oklch(0.16 0 59deg)',
-    'content-1': '#2e2e2e',
-    'content-2': 'oklch(0.45 0 59deg)',
-    'content-3': 'oklch(0.55 0 59deg)',
-    'content-4': 'oklch(0.7 0 59deg)',
-    edge: '#e4e4e4',
-    'edge-muted': '#ededed',
+    'content-0': '#16202e',
+    'content-1': '#16202e',
+    'content-2': '#5b6673',
+    'content-3': '#5b6673',
+    'content-4': '#c7cdd4',
+    edge: '#e7e3db',
+    'edge-muted': '#e7e3db',
     'edge-frame': 'var(--color-edge)',
     'edge-button': 'var(--color-edge-muted)',
-    accent: 'oklch(0.7 0.12 250deg)',
+    accent: '#bd6a42',
     red: 'oklch(63.7% 0.237 25.331)',
     orange: 'oklch(70.5% 0.213 47.604)',
     amber: 'oklch(76.9% 0.188 70.08)',
