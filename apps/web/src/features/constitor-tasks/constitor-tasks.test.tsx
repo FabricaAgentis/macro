@@ -59,11 +59,17 @@ describe('constitor P-8 tasks', () => {
       status: 'backlog',
       number: 3,
       label: 'T-3',
+      executor: null,
     });
     expect(taskNumberLabel({ number: 3 })).toBe('T-3');
     expect(taskNumberLabel({ number: null })).toBe('');
     expect(isTicked({ status: 'in_review' })).toBe(true);
     expect(isTicked({ status: 'backlog' })).toBe(false);
+    // The tick's own workflow is still running: ticked. Agent work in progress is not.
+    expect(
+      isTicked({ status: 'in_progress', executor: 'manual-completion' })
+    ).toBe(true);
+    expect(isTicked({ status: 'in_progress', executor: 'porta' })).toBe(false);
   });
 
   it('lists, adds and ticks with the session cookie, CSRF on writes and no tenant', async () => {

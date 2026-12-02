@@ -19,6 +19,8 @@ export type ConstitorTask = {
   number: number | null;
   /** `T-12`: the platform's own label, so it is not read as a GitHub #number. */
   label: string | null;
+  /** The executor Company OS recorded; the Completed tick runs the workflow `manual-completion`. */
+  executor: string | null;
 };
 
 type BoardTask = {
@@ -27,6 +29,7 @@ type BoardTask = {
   status?: unknown;
   company_os_number?: unknown;
   company_os_label?: unknown;
+  company_os_executor_id?: unknown;
 };
 
 export function toConstitorTask(raw: unknown): ConstitorTask | null {
@@ -50,6 +53,11 @@ export function toConstitorTask(raw: unknown): ConstitorTask | null {
         : number === null
           ? null
           : `T-${number}`,
+    executor:
+      typeof row.company_os_executor_id === 'string' &&
+      row.company_os_executor_id
+        ? row.company_os_executor_id
+        : null,
   };
 }
 
@@ -58,9 +66,17 @@ export function taskNumberLabel(task: Pick<ConstitorTask, 'number'>): string {
   return task.number === null ? '' : `T-${task.number}`;
 }
 
-/** Completed in Socius means "done by me, please review": in review, done or cancelled. */
-export function isTicked(task: Pick<ConstitorTask, 'status'>): boolean {
+export const MANUAL_COMPLETION = 'manual-completion';
+
+/**
+ * Completed in Socius means "done by me, please review": in review, done or cancelled, or the manual-completion
+ * workflow is still running for the tick (Company OS moves the task to review when that run completes).
+ */
+export function isTicked(
+  task: Pick<ConstitorTask, 'status'> & { executor?: string | null }
+): boolean {
   return (
+    (task.status === 'in_progress' && task.executor === MANUAL_COMPLETION) ||
     task.status === 'in_review' ||
     task.status === 'done' ||
     task.status === 'cancelled'
