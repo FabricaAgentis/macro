@@ -239,7 +239,7 @@ export default {
     'Outlook can’t remove Teams from an existing event. To drop it, replace the event: guests get a new invitation with your changes and respond again.',
   undoConferenceRemoval: 'Undo',
   providerDeclinesWarning:
-    'Macro checks for conflicts in the background while this calendar is connected. Replies already sent cannot be undone by changing this event.',
+    'Socius checks for conflicts in the background while this calendar is connected. Replies already sent cannot be undone by changing this event.',
   declineReply: 'Auto-decline reply: “{{message}}”',
   discardTitle: 'You still have remaining changes',
   discardBody: 'Closing this event will discard your changes.',

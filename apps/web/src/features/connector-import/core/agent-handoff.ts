@@ -48,9 +48,9 @@ function ledgerSteps(provider: ImportProvider): string[] {
  * import, plans it with ImportFromNotion, and presents the plan for review.
  */
 const NOTION_WORKSPACE_HANDOFF: AgentImportHandoff = {
-  input: 'Import my Notion workspace into Macro.',
+  input: 'Import my Notion workspace into Socius.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected Notion.",
+    "The user started this from Socius's import dialog and has just connected Notion.",
     'Import their workspace with ImportFromNotion: ask who should see it if the tool says to, plan it, and present the plan for review right away.',
     'Never recreate Notion pages with CreateDocument or ImportNotionPage, and never edit or delete anything in Notion.',
   ].join(' '),
@@ -61,9 +61,9 @@ const NOTION_WORKSPACE_HANDOFF: AgentImportHandoff = {
  * deals, planned with ImportFromHubspot and presented for review.
  */
 const HUBSPOT_HANDOFF: AgentImportHandoff = {
-  input: 'Import my HubSpot CRM into Macro.',
+  input: 'Import my HubSpot CRM into Socius.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected HubSpot.",
+    "The user started this from Socius's import dialog and has just connected HubSpot.",
     'Use ImportFromHubspot to plan it and present the import review right away.',
     'Never recreate companies, contacts or deals with other tools, and never edit or delete anything in HubSpot.',
   ].join(' '),
@@ -82,9 +82,9 @@ export function agentImportHandoff(
     .otherwise(() => null);
   if (trackerTool) {
     return {
-      input: `Import my ${provider.name} workspace into Macro.`,
+      input: `Import my ${provider.name} workspace into Socius.`,
       instructions: [
-        `The user started this from Macro's import dialog and has just connected ${provider.name}.`,
+        `The user started this from Socius's import dialog and has just connected ${provider.name}.`,
         `Use ${trackerTool} to plan their workspace, ask who should see it if required, and present the import review right away.`,
         `Never recreate plan items with other tools, and never edit or delete anything in ${provider.name}.`,
       ].join(' '),
@@ -93,7 +93,7 @@ export function agentImportHandoff(
   return {
     input: `Import my most recent ${config.items} from ${provider.name} into ${config.destination}.`,
     instructions: [
-      `The user started this from Macro's import dialog and has just connected ${provider.name}.`,
+      `The user started this from Socius's import dialog and has just connected ${provider.name}.`,
       `Use the ${provider.name} connector tools to find their most relevant recent ${config.items}.`,
       ...ledgerSteps(provider),
       `Before creating anything, show a short numbered list and ask which ones to bring over.`,

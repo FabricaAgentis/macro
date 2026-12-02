@@ -168,13 +168,13 @@ it('settles after a typed title instead of editing itself', async () => {
   expect(edits.count).toBeLessThan(10);
 });
 
-it('settles after a Macro call is picked', async () => {
+it('settles after a Socius call is picked', async () => {
   const user = userEvent.setup();
   const edits = showForm();
   const trigger = screen.getByRole('button', { name: /Video conferencing/ });
   await user.click(trigger);
-  await user.click(screen.getByRole('option', { name: 'Macro call' }));
-  expect(trigger.textContent).toContain('Macro call');
+  await user.click(screen.getByRole('option', { name: 'Socius call' }));
+  expect(trigger.textContent).toContain('Socius call');
   expect(edits.count).toBeLessThan(10);
 });
 
@@ -445,7 +445,7 @@ it('turning Teams off on an Outlook event asks for a replacement until Undo brin
   expect((save as HTMLButtonElement).disabled).toBe(false);
 
   await user.click(screen.getByRole('button', { name: /Video conferencing/ }));
-  expect(screen.queryByRole('option', { name: 'Macro call' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Socius call' })).toBeNull();
   await user.click(screen.getByRole('option', { name: 'No meeting link' }));
 
   expect(screen.getByText(TEAMS_REMOVAL_NOTICE)).toBeTruthy();
@@ -741,7 +741,7 @@ it('holds the composer’s Save while Teams is off on an Outlook event, until Un
 
   await user.click(screen.getByRole('button', { name: 'Video conferencing' }));
   expect(
-    screen.queryByRole('menuitemradio', { name: 'Macro call' })
+    screen.queryByRole('menuitemradio', { name: 'Socius call' })
   ).toBeNull();
   await user.click(
     screen.getByRole('menuitemradio', { name: 'No meeting link' })

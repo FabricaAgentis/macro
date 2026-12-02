@@ -234,11 +234,11 @@ describe('calendar mention preview card', () => {
   });
 });
 
-describe('calendar mention card for a Macro call', () => {
+describe('calendar mention card for a Socius call', () => {
   const callUrl = 'https://macro.com/app/meet/join/abcdefghijklmnop';
   const call = {
     location: callUrl,
-    description: `<p>Agenda</p><p>Join Macro call: <a href="${callUrl}">${callUrl}</a></p>`,
+    description: `<p>Agenda</p><p>Join Socius call: <a href="${callUrl}">${callUrl}</a></p>`,
   };
 
   it('joins from one row instead of printing the link', () => {
@@ -248,7 +248,7 @@ describe('calendar mention card for a Macro call', () => {
     expect(view.container.textContent).not.toContain('/meet/join/');
     expect(view.container.textContent).toContain('Agenda');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Join Macro call' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Join Socius call' }));
     expect(mocks.openExternalUrl).toHaveBeenCalledWith(callUrl);
   });
 
@@ -258,7 +258,7 @@ describe('calendar mention card for a Macro call', () => {
 
     expect(view.container.textContent).toContain('Room 2');
     expect(
-      screen.getByRole('button', { name: 'Join Macro call' })
+      screen.getByRole('button', { name: 'Join Socius call' })
     ).toBeTruthy();
   });
 
@@ -271,7 +271,7 @@ describe('calendar mention card for a Macro call', () => {
     expect(view.container.textContent).not.toContain('/meet/join/');
     expect(view.container.textContent).toContain('Agenda');
     expect(
-      screen.queryByRole('button', { name: 'Join Macro call' })
+      screen.queryByRole('button', { name: 'Join Socius call' })
     ).toBeNull();
   });
 
@@ -282,7 +282,7 @@ describe('calendar mention card for a Macro call', () => {
 
     expect(view.container.textContent).toContain(meetUrl);
     expect(
-      screen.queryByRole('button', { name: 'Join Macro call' })
+      screen.queryByRole('button', { name: 'Join Socius call' })
     ).toBeNull();
   });
 
@@ -304,7 +304,7 @@ describe('calendar mention card for a Macro call', () => {
     ));
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Join Macro call' })
+      await screen.findByRole('button', { name: 'Join Socius call' })
     );
 
     expect(mocks.openExternalUrl).toHaveBeenCalledWith(callUrl);

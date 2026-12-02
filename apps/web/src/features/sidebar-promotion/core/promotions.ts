@@ -34,9 +34,9 @@ export const HOME_SETUP_PROMOTION = {
     logo('Google Drive', IconGoogleDrive),
     logo('Jira', IconJira),
   ],
-  headline: 'Make Macro your home base',
+  headline: 'Make Socius your home base',
   pitch:
-    'Connect the tools you use every day and invite teammates to work in Macro.',
+    'Connect the tools you use every day and invite teammates to work in Socius.',
   action: 'Connect tools',
   secondaryAction: 'Invite team',
 } satisfies PromotionCopy;
@@ -82,7 +82,7 @@ export const CALENDAR_ACCOUNTS_PROMOTION = {
       id: `${CALENDAR_ACCOUNTS_ID}:stopped`,
       headline: 'Calendar stopped syncing',
       pitch: (emailAddress: string) =>
-        `Reconnect ${emailAddress} to show its events in Macro again.`,
+        `Reconnect ${emailAddress} to show its events in Socius again.`,
       action: 'Reconnect calendar',
     },
     /** A calendar grant that has expired. */

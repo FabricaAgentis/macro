@@ -38,17 +38,17 @@ describe('CalendarEventWhen organizer', () => {
     render(() => (
       <CalendarEventWhen
         entity={event({
-          name: 'Macro Vacation',
+          name: 'Socius Vacation',
           email: 'c_03728f99@group.calendar.google.com',
         })}
       />
     ));
 
-    expect(screen.getByText('Macro Vacation')).toBeTruthy();
+    expect(screen.getByText('Socius Vacation')).toBeTruthy();
     expect(screen.queryByText(/group\.calendar\.google\.com/)).toBeNull();
   });
 
-  it('prefers the Macro profile name when the organizer has one', () => {
+  it('prefers the Socius profile name when the organizer has one', () => {
     render(() => (
       <CalendarEventWhen
         entity={event({ name: 'jacob', email: 'jacob@macro.com' })}

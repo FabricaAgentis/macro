@@ -184,11 +184,11 @@ describe('Home channel reply row', () => {
     expect(row.textContent).toContain('Eric in #bug-reports');
 
     setNotifications([
-      replyNotification(null, 'Macro'),
+      replyNotification(null, 'Socius'),
       documentMention,
       reply,
     ]);
-    expect(row.textContent).toContain('Macro in #bug-reports');
+    expect(row.textContent).toContain('Socius in #bug-reports');
   });
 
   it('does not attribute an unnamed bot reply to the thread author', () => {
@@ -333,7 +333,7 @@ describe('Home document comment row', () => {
                   content: {
                     commentId: 'comment-1',
                     documentName: 'Plan',
-                    senderDisplayName: 'Macro',
+                    senderDisplayName: 'Socius',
                   },
                 },
               },
@@ -344,7 +344,7 @@ describe('Home document comment row', () => {
       />
     )).container.querySelector<HTMLElement>('[data-home-item]')!;
 
-    expect(row.textContent).toContain('Macro replied on Recent chat');
+    expect(row.textContent).toContain('Socius replied on Recent chat');
     expect(row.textContent).not.toContain('Someone');
   });
 });

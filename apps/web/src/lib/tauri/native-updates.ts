@@ -39,17 +39,17 @@ export function nativeUpdateDescription(status: NativeUpdateStatus): string {
   return match(status)
     .with(
       { status: 'Disabled' },
-      () => 'Download the latest Macro app to update.'
+      () => 'Download the latest Socius app to update.'
     )
     .with(
       { status: 'Idle' },
-      () => 'Macro checks for app updates automatically.'
+      () => 'Socius checks for app updates automatically.'
     )
     .with({ status: 'Checking' }, () => 'Checking for an app update…')
     .with({ status: 'Downloading' }, () => 'Downloading an app update…')
     .with(
       { status: 'Ready' },
-      () => 'An app update is ready. It will install when you quit Macro.'
+      () => 'An app update is ready. It will install when you quit Socius.'
     )
     .with({ status: 'Installing' }, () => 'Installing the app update…')
     .with({ status: 'Error' }, (value) => value.data.message)
@@ -101,14 +101,14 @@ export function createNativeUpdates(flush: () => Promise<void>) {
       await staging;
       // A call, upload or import may have started while the bundle downloaded.
       if (hasAutomaticReloadHolds())
-        throw new Error('Finish your current work before restarting Macro.');
+        throw new Error('Finish your current work before restarting Socius.');
       await invoke('restart_native_update');
     } catch (error) {
       setPreparing(false);
       toast.failure(
         error instanceof Error
           ? error.message
-          : 'Could not restart Macro. Try again after your changes finish saving.'
+          : 'Could not restart Socius. Try again after your changes finish saving.'
       );
     } finally {
       clearTimeout(timeout);

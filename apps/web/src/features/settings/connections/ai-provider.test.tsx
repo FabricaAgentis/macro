@@ -92,7 +92,7 @@ describe('AiProviderPage', () => {
   it('never says which provider powers a connection', () => {
     renderProvider('linear', [held('linear', 'connected')]);
     expect(screen.queryByText(/Powered by/)).toBeNull();
-    expect(screen.queryByText(/Pipedream|Macro Connect/)).toBeNull();
+    expect(screen.queryByText(/Pipedream|Socius Connect/)).toBeNull();
     expect(screen.getByText('linear workspace')).toBeTruthy();
   });
 

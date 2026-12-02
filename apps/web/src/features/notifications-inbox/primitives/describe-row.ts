@@ -68,7 +68,7 @@ function actorName(
       { kind: 'agent' },
       (actor) => actor.name ?? getNotificationSenderFallbackName(latest)
     )
-    .with({ kind: 'macro' }, () => 'Macro')
+    .with({ kind: 'macro' }, () => 'Socius')
     .with({ kind: 'other' }, () => undefined)
     .exhaustive();
 }
@@ -214,7 +214,7 @@ function describeNotification(
       subject: content ?? '',
     }))
     .with({ tag: 'ai_response' }, () => ({
-      action: 'Macro responded',
+      action: 'Socius responded',
       subject: content ?? entityName,
     }))
     .with({ tag: 'ping' }, () => ({

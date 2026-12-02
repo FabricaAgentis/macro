@@ -6,7 +6,7 @@ import { PublicBookingView } from './public-booking-view';
 
 const profile: PublicProfile = {
   id: 'team',
-  name: 'Macro',
+  name: 'Socius',
   description: 'Meet the team.',
   eventTypes: [],
 };
@@ -25,17 +25,17 @@ function renderPage(embedded?: boolean) {
 
 afterEach(cleanup);
 
-it('carries the Macro name when it is the whole page', () => {
+it('carries the Socius name when it is the whole page', () => {
   renderPage();
 
-  expect(screen.getByRole('link', { name: /Macro\s*Scheduling/ })).toBeTruthy();
-  expect(screen.getByText('Scheduling by Macro')).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Socius\s*Scheduling/ })).toBeTruthy();
+  expect(screen.getByText('Scheduling by Socius')).toBeTruthy();
 });
 
-it('leaves the Macro name to the page that embeds it', () => {
+it('leaves the Socius name to the page that embeds it', () => {
   renderPage(true);
 
-  expect(screen.getByRole('heading', { name: 'Macro' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Socius' })).toBeTruthy();
   expect(screen.queryByRole('link')).toBeNull();
-  expect(screen.queryByText('Scheduling by Macro')).toBeNull();
+  expect(screen.queryByText('Scheduling by Socius')).toBeNull();
 });

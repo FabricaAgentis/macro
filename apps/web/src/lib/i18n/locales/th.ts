@@ -115,7 +115,7 @@ export default {
     agentDescription: 'สร้างเซสชันเอเจนต์',
     agentHint: 'เซสชันเอเจนต์เฉพาะ',
     routineLabel: 'รูทีน',
-    routineDescription: 'เรียกใช้โมเดลหรือเอเจนต์ตามกำหนดเวลาหรือกิจกรรมใน Macro',
+    routineDescription: 'เรียกใช้โมเดลหรือเอเจนต์ตามกำหนดเวลาหรือกิจกรรมใน Socius',
     routineHint: 'กำหนดเวลาและทริกเกอร์จากกิจกรรม',
     databaseLabel: 'ฐานข้อมูล',
     databaseDescription: 'สร้างฐานข้อมูล',
@@ -321,7 +321,7 @@ export default {
     projectShortTagline: 'จัดระเบียบงานที่เกี่ยวข้อง',
     reminderTagline: 'เตือนตัวเองในเวลาที่คุณเลือก',
     reminderDetails:
-      'ตั้งการเตือนสำหรับสิ่งที่คุณอยากกลับมาดูอีกครั้ง\nเลือกเวลาแล้ว Macro จะเตือนคุณ',
+      'ตั้งการเตือนสำหรับสิ่งที่คุณอยากกลับมาดูอีกครั้ง\nเลือกเวลาแล้ว Socius จะเตือนคุณ',
     reminderExample1: 'โทรกลับ',
     reminderExample2: 'ตามเรื่องวันศุกร์',
     reminderExample3: 'ต่ออายุใบอนุญาต',
@@ -398,7 +398,7 @@ export default {
     guideProject: 'รวมงานที่เกี่ยวข้องไว้ภายใต้เป้าหมายเดียวกัน',
     guideTag: 'ติดแท็กงานเพื่อจัดระเบียบและกรองข้ามโปรเจ็กต์',
     guideConversation: 'เริ่มการสนทนากับเอเจนต์ที่มีอยู่',
-    guideWorkAgent: 'สร้างผู้ช่วยที่มีคำสั่งและเข้าถึงพื้นที่ทำงาน Macro ของคุณได้',
+    guideWorkAgent: 'สร้างผู้ช่วยที่มีคำสั่งและเข้าถึงพื้นที่ทำงาน Socius ของคุณได้',
     guideCodingAgent: 'สร้างเอเจนต์ที่ทำงานในสภาพแวดล้อมเขียนโค้ดที่เชื่อมต่อไว้',
     guideRoutine: 'ตั้งค่าเอเจนต์ให้ทำงานตามกำหนดเวลาที่เกิดซ้ำ',
     guideCompany: 'ติดตามองค์กร บุคคลในองค์กร และความสัมพันธ์ของคุณกับองค์กรนั้น',
@@ -666,20 +666,20 @@ export default {
     reorderItem: 'จัดลำดับ{{label}}ใหม่',
     updateAvailable: 'มีอัปเดต',
     updateNewVersionTitle: 'มีเวอร์ชันใหม่',
-    updateWebDescription: 'Macro เวอร์ชันใหม่พร้อมแล้ว โหลดหน้านี้ซ้ำเพื่อใช้งาน',
+    updateWebDescription: 'Socius เวอร์ชันใหม่พร้อมแล้ว โหลดหน้านี้ซ้ำเพื่อใช้งาน',
     updateWebFailedLoadDescription:
-      'Macro บางส่วนโหลดไม่ได้เนื่องจากมีเวอร์ชันใหม่ออกมาแล้ว โหลดหน้านี้ซ้ำเพื่อใช้งาน',
+      'Socius บางส่วนโหลดไม่ได้เนื่องจากมีเวอร์ชันใหม่ออกมาแล้ว โหลดหน้านี้ซ้ำเพื่อใช้งาน',
     updateReload: 'โหลดซ้ำ',
     updateReadyTitle: 'อัปเดตพร้อมแล้ว',
     updateBundleDescription:
-      'ดาวน์โหลดแอป Macro บนเดสก์ท็อปเวอร์ชันใหม่แล้ว อัปเดตเพื่อเริ่มใช้งาน',
+      'ดาวน์โหลดแอป Socius บนเดสก์ท็อปเวอร์ชันใหม่แล้ว อัปเดตเพื่อเริ่มใช้งาน',
     updateAction: 'อัปเดต',
     updateDesktopReadyTitle: 'อัปเดตแอปเดสก์ท็อปพร้อมแล้ว',
     updateNativeDescription:
-      'รีสตาร์ท Macro เพื่อติดตั้ง หรือทำงานต่อไปแล้วอัปเดตจะติดตั้งเมื่อคุณออกจากแอป',
+      'รีสตาร์ท Socius เพื่อติดตั้ง หรือทำงานต่อไปแล้วอัปเดตจะติดตั้งเมื่อคุณออกจากแอป',
     updateRestartAndUpdate: 'รีสตาร์ทและอัปเดต',
     updateNativePreparingDescription:
-      'กำลังบันทึกงานของคุณก่อนที่ Macro จะรีสตาร์ทเพื่อติดตั้งอัปเดต',
+      'กำลังบันทึกงานของคุณก่อนที่ Socius จะรีสตาร์ทเพื่อติดตั้งอัปเดต',
     updatePreparingRestart: 'กำลังเตรียมรีสตาร์ท…',
   },
   settingsLanguage: {
@@ -691,7 +691,7 @@ export default {
     yourLanguage: 'ภาษาของคุณ',
     yourLanguageDescription: 'ใช้แทนภาษาของทีมสำหรับคุณเท่านั้น',
     yourLanguageNoTeamDescription:
-      'ภาษาที่ Macro แสดงสำหรับคุณ ตัวเลือกอัตโนมัติจะใช้ภาษาของเบราว์เซอร์',
+      'ภาษาที่ Socius แสดงสำหรับคุณ ตัวเลือกอัตโนมัติจะใช้ภาษาของเบราว์เซอร์',
     useTeamLanguage: 'ใช้ภาษาของทีม ({{language}})',
     automatic: 'อัตโนมัติ ({{language}})',
     teamAutomatic: 'อัตโนมัติ (ภาษาของเบราว์เซอร์ของแต่ละคน)',

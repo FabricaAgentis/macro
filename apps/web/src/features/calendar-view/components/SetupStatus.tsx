@@ -19,12 +19,12 @@ const SETUP_MESSAGES = {
   },
   permission: {
     title: 'Enable calendar',
-    description: 'Grant calendar access to show your events in Macro.',
+    description: 'Grant calendar access to show your events in Socius.',
     action: 'Grant access',
   },
   disabled: {
     title: 'Calendar is off',
-    description: 'Grant calendar access again to show your events in Macro.',
+    description: 'Grant calendar access again to show your events in Socius.',
     action: 'Turn on',
   },
   reauth: {
@@ -34,7 +34,7 @@ const SETUP_MESSAGES = {
   },
   stopped: {
     title: 'Calendar stopped syncing',
-    description: 'Reconnect to show its events in Macro again.',
+    description: 'Reconnect to show its events in Socius again.',
     action: 'Reconnect',
   },
 } as const;

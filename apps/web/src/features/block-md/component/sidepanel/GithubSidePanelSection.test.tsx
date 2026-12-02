@@ -75,7 +75,7 @@ it('opens a synced pull request beside the task, as the header pill does', () =>
   expect(mocks.openExternalUrl).not.toHaveBeenCalled();
 });
 
-it('opens a pull request Macro has not synced on GitHub', () => {
+it('opens a pull request Socius has not synced on GitHub', () => {
   mocks.pullRequests = [pullRequest];
   render(() => <GithubSidePanelSection documentId="task-1" isTask />);
 
