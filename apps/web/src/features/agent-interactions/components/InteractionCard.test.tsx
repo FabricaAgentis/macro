@@ -161,7 +161,11 @@ describe('InteractionCard', () => {
       },
     };
     const view = render(() => (
-      <InteractionCard request={request} controller={value} agentName="Socius" />
+      <InteractionCard
+        request={request}
+        controller={value}
+        agentName="Socius"
+      />
     ));
     const region = view.getByRole('region', { name: 'Agent question' });
     const card = within(region);
@@ -207,7 +211,11 @@ describe('InteractionCard', () => {
       request: { kind: 'form', schema: features },
     };
     const view = render(() => (
-      <InteractionCard request={request} controller={value} agentName="Socius" />
+      <InteractionCard
+        request={request}
+        controller={value}
+        agentName="Socius"
+      />
     ));
     const card = within(view.getByRole('region', { name: 'Agent question' }));
     const submit = card.getByRole('button', { name: 'Submit' });

@@ -559,9 +559,9 @@ function Notices() {
               }
             >
               <span>
-                Socius checks for conflicts in the background while this calendar
-                is connected. Replies already sent cannot be undone by changing
-                this event.
+                Socius checks for conflicts in the background while this
+                calendar is connected. Replies already sent cannot be undone by
+                changing this event.
               </span>
             </Show>
             <Show when={notice().declineMessage}>

@@ -46,8 +46,8 @@ export function EmailProviderDialog(
             </Show>
           </Dialog.Description>
           <p class="text-ink-muted text-sm/tight">
-            Socius connects an account's email and calendar together, so keep the
-            email permissions checked on the provider's screen.
+            Socius connects an account's email and calendar together, so keep
+            the email permissions checked on the provider's screen.
           </p>
           <Button
             variant="secondary"

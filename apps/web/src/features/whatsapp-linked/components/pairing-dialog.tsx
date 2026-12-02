@@ -171,8 +171,9 @@ function PasskeyStep(props: {
         </Match>
         <Match when={props.mode.kind === 'unsupported'}>
           <p role="alert" class="text-sm text-ink-muted">
-            WhatsApp asks for your phone's passkey, which only the Socius desktop
-            app can use. Start linking again from Socius on your computer.
+            WhatsApp asks for your phone's passkey, which only the Socius
+            desktop app can use. Start linking again from Socius on your
+            computer.
           </p>
         </Match>
       </Switch>

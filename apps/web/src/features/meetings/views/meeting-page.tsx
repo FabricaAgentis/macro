@@ -417,8 +417,8 @@ export function MeetingPage(props: {
                         : 'Join call'}
                 </Button>
                 <p class="text-xs text-ink-muted">
-                  Calls are recorded and transcribed for the organizer and Socius
-                  participants.
+                  Calls are recorded and transcribed for the organizer and
+                  Socius participants.
                 </p>
               </form>
             </div>

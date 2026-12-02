@@ -125,8 +125,8 @@ export function CursorConnectPage(props: { onClose: () => void }) {
               </SetupStep>
               <SetupStep number={2} title="Paste your API key">
                 <p>
-                  Socius stores it encrypted and only uses it to start and follow
-                  your Cursor sessions.
+                  Socius stores it encrypted and only uses it to start and
+                  follow your Cursor sessions.
                 </p>
                 <Show
                   when={loaded()}

@@ -16,6 +16,8 @@ describe('requireNativeUpdate', () => {
     requireNativeUpdate('Update Socius to use the local cache.');
     requireNativeUpdate('Update Socius to sync drafts.');
 
-    expect(nativeUpdateRequired()).toBe('Update Socius to use the local cache.');
+    expect(nativeUpdateRequired()).toBe(
+      'Update Socius to use the local cache.'
+    );
   });
 });

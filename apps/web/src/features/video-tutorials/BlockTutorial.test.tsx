@@ -365,7 +365,9 @@ describe('block tutorial sidebar item', () => {
 
     fireEvent.click(spreadsheets);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('Learn how to use Socius Spreadsheets');
+    expect(dialog.textContent).toContain(
+      'Learn how to use Socius Spreadsheets'
+    );
     expect(video()?.getAttribute('src')).toBe(TUTORIALS.spreadsheets?.videoUrl);
     expect(track).toHaveBeenCalledWith('tutorial_video', {
       tutorial: 'macro-spreadsheets',

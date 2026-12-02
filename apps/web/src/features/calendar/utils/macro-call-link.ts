@@ -67,7 +67,9 @@ export function removeCalendarMacroCall(
             .replace(/&amp;/g, '&')
             .trim();
           const linkedUrl = calendarMacroCallUrl({ description: paragraph });
-          const textUrl = text.match(/^Join (?:Macro|Socius) call:\s*(\S+)$/i)?.[1];
+          const textUrl = text.match(
+            /^Join (?:Macro|Socius) call:\s*(\S+)$/i
+          )?.[1];
           const generated =
             text === 'Join Macro call' ||
             text === 'Join Socius call' ||

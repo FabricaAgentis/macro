@@ -80,7 +80,9 @@ describe('sessionHarnessTitle', () => {
   });
 
   it('uses the product name for Socius slugs', () => {
-    expect(sessionHarnessTitle({ harness: 'macro-inmem' })).toBe('Socius Agent');
+    expect(sessionHarnessTitle({ harness: 'macro-inmem' })).toBe(
+      'Socius Agent'
+    );
     expect(sessionHarnessTitle({ harness: 'in-memory' })).toBe('Socius Agent');
   });
 });

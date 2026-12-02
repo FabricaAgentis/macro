@@ -347,7 +347,9 @@ describe('Harness', () => {
     expect(screen.getByRole('heading', { name: 'Socius Agent' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Cursor' })).toBeTruthy();
     expect(
-      screen.getByText(/Uses official Socius tools and MCPs to get the job done/)
+      screen.getByText(
+        /Uses official Socius tools and MCPs to get the job done/
+      )
     ).toBeTruthy();
   });
 

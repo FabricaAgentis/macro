@@ -163,7 +163,8 @@ describe('offersFailure', () => {
       remedy: 'retry',
     });
     expect(offersFailure(failure('BILLING_PROVIDER_FAILED'))).toEqual({
-      message: "Socius's billing provider didn't answer. Try again in a moment.",
+      message:
+        "Socius's billing provider didn't answer. Try again in a moment.",
       remedy: 'retry',
     });
     expect(offersFailure(failure('TIMED_OUT'))).toEqual({

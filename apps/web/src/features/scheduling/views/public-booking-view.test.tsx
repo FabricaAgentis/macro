@@ -28,7 +28,9 @@ afterEach(cleanup);
 it('carries the Socius name when it is the whole page', () => {
   renderPage();
 
-  expect(screen.getByRole('link', { name: /Socius\s*Scheduling/ })).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: /Socius\s*Scheduling/ })
+  ).toBeTruthy();
   expect(screen.getByText('Scheduling by Socius')).toBeTruthy();
 });
 

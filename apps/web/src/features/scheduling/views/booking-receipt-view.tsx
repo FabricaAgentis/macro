@@ -212,7 +212,9 @@ export function BookingReceiptView(props: {
           )}
         </Show>
       </div>
-      <p class="mt-7 text-center text-xs text-ink-muted">Scheduling by Socius</p>
+      <p class="mt-7 text-center text-xs text-ink-muted">
+        Scheduling by Socius
+      </p>
     </main>
   );
 }

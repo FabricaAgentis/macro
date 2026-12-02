@@ -674,8 +674,8 @@ function InviteHeadsUpStep(props: {
               </Show>
             </div>
             <div class="text-sm text-ink-muted">
-              Invite emails from Socius are easy to miss. Send the invite link in
-              Slack, a text, or your own email so they know to look for it.
+              Invite emails from Socius are easy to miss. Send the invite link
+              in Slack, a text, or your own email so they know to look for it.
             </div>
           </div>
           <Show when={props.emails.length > 1}>

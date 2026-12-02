@@ -147,7 +147,9 @@ describe('Ask Socius in the spreadsheet demo', () => {
         .hasAttribute('disabled')
     ).toBe(false);
     expect(
-      screen.getByRole('button', { name: 'Ask Socius' }).hasAttribute('disabled')
+      screen
+        .getByRole('button', { name: 'Ask Socius' })
+        .hasAttribute('disabled')
     ).toBe(false);
   });
 });

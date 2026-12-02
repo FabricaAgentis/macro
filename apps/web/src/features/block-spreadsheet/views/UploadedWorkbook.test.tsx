@@ -168,7 +168,9 @@ it('loads without suspending its host, exposes import notes, and preserves all d
 it('keeps the source preview and retries the same copy after a failed durable save', async () => {
   mocks.save.mockRejectedValueOnce(new Error('Disconnected'));
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit in Socius' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit in Socius' })
+  );
   await waitFor(() => expect(mocks.failure).toHaveBeenCalledOnce());
   expect(screen.getByText('=SUM(B1:C1)')).toBeTruthy();
   expect(mocks.replace).not.toHaveBeenCalled();

@@ -140,8 +140,8 @@ export function CodeStepBody(props: {
             <code>{props.step.source}</code>
           </pre>
           <StepNote>
-            Written by AI and checked against Socius’s SDK when saved. Change the
-            underlined values yourself; Edit in the step’s menu changes the
+            Written by AI and checked against Socius’s SDK when saved. Change
+            the underlined values yourself; Edit in the step’s menu changes the
             rest.
           </StepNote>
         </div>

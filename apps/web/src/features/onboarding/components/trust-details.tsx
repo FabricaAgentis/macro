@@ -54,10 +54,10 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
     title: 'How do I revoke access?',
     answer: () => (
       <>
-        You can disconnect in Socius’s Settings or revoke access from your Google
-        account. Revoking access and deleting data already stored in Socius are
-        separate actions. You can request account and data deletion as described
-        in our{' '}
+        You can disconnect in Socius’s Settings or revoke access from your
+        Google account. Revoking access and deleting data already stored in
+        Socius are separate actions. You can request account and data deletion
+        as described in our{' '}
         <EvidenceLink href="https://macro.com/privacy/">
           Privacy Policy
         </EvidenceLink>
