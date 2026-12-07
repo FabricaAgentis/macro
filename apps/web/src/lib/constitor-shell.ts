@@ -7,14 +7,22 @@
 /** The only page that is told where Socius is. The browser drops the message for any other parent. */
 const CONSTITOR_ORIGIN = 'https://app.constitor.ai';
 
+/** Framed by Constitor. A browser without ancestorOrigins cannot say who frames us; frame-ancestors decides there. */
 export const inConstitorShell: boolean =
-  typeof window !== 'undefined' && window.self !== window.top;
+  typeof window !== 'undefined' &&
+  window.self !== window.top &&
+  (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
+    CONSTITOR_ORIGIN;
 
+/** The shell needs the page and the mail folder, nothing else from the address (search words, ids). */
 function reportPath() {
+  const tab = new URLSearchParams(window.location.search).get('s0.mail.tab');
+  const query = tab ? `?s0.mail.tab=${encodeURIComponent(tab)}` : '';
+  const page = window.location.pathname.split('/').slice(0, 3).join('/');
   window.parent.postMessage(
     {
       type: 'constitor:path',
-      path: `${window.location.pathname}${window.location.search}`,
+      path: `${page}${query}`,
     },
     CONSTITOR_ORIGIN
   );
