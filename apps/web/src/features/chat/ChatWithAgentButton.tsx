@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { agentsRouteId } from '@app/features/agents-view/core/route';
 import { openAgentComposer } from '@app/features/agents-view/primitives/open-composer';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
@@ -190,6 +191,7 @@ export function ChatWithAgentButton(props: {
   grouped?: boolean;
   size?: ButtonSize;
 }) {
+  if (inConstitorShell) return null;
   const [opening, setOpening] = createSignal(false);
   async function open() {
     if (opening() || props.disabled) return;

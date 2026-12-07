@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import {
   openChatWithInputReplacingSplit,
   openChatWithMessageReplacingSplit,
@@ -11,6 +12,7 @@ import { createSignal, onCleanup } from 'solid-js';
 import { useSoupView } from './soup-view-context';
 
 export function SearchAskAiButton() {
+  if (inConstitorShell) return null;
   const soupView = useSoupView();
   const panel = useSplitPanelOrThrow();
 

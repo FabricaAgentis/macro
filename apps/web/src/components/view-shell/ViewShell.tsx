@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { startUiOperation } from '@app/observability/ui-operation';
 import { usePreference } from '@app/preferences/use-preference';
 import {
@@ -77,9 +78,16 @@ import {
 
 const RESIZE_GUTTER = 1;
 
+/** In these views the side column is the list or the only way to a section, so it stays. */
+const KEEPS_ASIDE = ['channels', 'settings'];
+
+const startsHidden = (app: string) =>
+  inConstitorShell && !KEEPS_ASIDE.includes(app);
+
 /** Where a shell with `asidePreferenceKey` saves whether its navigation is hidden. */
 export function asideCollapsedPreferenceKey(app: string) {
-  return `macro:pref:view-sidebar:collapsed:${app}`;
+  const place = inConstitorShell ? 'constitor:' : '';
+  return `macro:pref:view-sidebar:collapsed:${place}${app}`;
 }
 
 export { useViewShell, type ViewShellLayout } from './view-shell-context';
@@ -185,7 +193,7 @@ function Root(props: ViewShellRootProps) {
     ? (panel?.navigationCollapsed ?? createSignal(false))
     : local.asidePreferenceKey
       ? usePreference(asideCollapsedPreferenceKey(local.asidePreferenceKey), {
-          default: false,
+          default: startsHidden(local.asidePreferenceKey),
         })
       : createSignal(false);
   // A width the user dragged to wins over the configured default.
