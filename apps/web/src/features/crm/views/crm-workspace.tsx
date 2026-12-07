@@ -23,6 +23,7 @@ import { SoupViewContextGroup } from '@app/features/next-soup/soup-view/filters-
 import { SoupViewContextSort } from '@app/features/next-soup/soup-view/filters-bar/soup-view-context-sort';
 import { UnifiedFilterDropdown } from '@app/features/next-soup/soup-view/filters-bar/unified-filter-dropdown';
 import { useFilterRefinements } from '@app/features/next-soup/soup-view/filters-bar/use-filter-refinements';
+import { constitorCrmTool } from '@app/lib/constitor-shell';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
@@ -326,6 +327,20 @@ export function CrmWorkspaceView(props: {
     setExporting(false);
     setCreatingPipeline(false);
     settings.close();
+  });
+  // Constitor P-10: open what the Constitor menu asked for, once, and leave the tab on a real list.
+  createEffect(() => {
+    const tool = constitorCrmTool(view.activeTab());
+    if (!tool || !canAccess() || !teamId()) return;
+    if (tool === 'pipelines') {
+      if (pipelines.loading() || pipelines.error()) return;
+      const first = pipelines.pipelines()[0];
+      if (first) return selectPipeline(first.id);
+    }
+    view.setActiveTab('active');
+    if (tool === 'pipelines') setCreatingPipeline(true);
+    else if (tool === 'import') setImporting(true);
+    else setExporting(true);
   });
   const activeList = () =>
     lists.lists().find((list) => `list:${list.id}` === active());
