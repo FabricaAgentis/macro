@@ -39,3 +39,16 @@ if (inConstitorShell) {
   window.addEventListener('popstate', reportPath);
   reportPath();
 }
+
+/**
+ * Constitor P-10 (constituo issue 2179): parts of Customers without an address of their own. The Constitor menu
+ * asks for one through the list tab (`s0.crm.tab=constitor:<tool>`). Outside the shell the tab means nothing.
+ */
+const CRM_TOOLS = ['pipelines', 'import', 'export'] as const;
+
+export function constitorCrmTool(
+  tab: string | undefined
+): (typeof CRM_TOOLS)[number] | undefined {
+  if (!inConstitorShell) return undefined;
+  return CRM_TOOLS.find((tool) => tab === `constitor:${tool}`);
+}
