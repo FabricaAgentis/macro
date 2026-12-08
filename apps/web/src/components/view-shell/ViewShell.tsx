@@ -81,8 +81,11 @@ const RESIZE_GUTTER = 1;
 /** In these views the side column is the list or the only way to a section, so it stays. */
 const KEEPS_ASIDE = ['channels', 'settings'];
 
-/** Constitor P-9: in the shell these views have no side column and no button for it. */
-const NO_ASIDE = ['home'];
+/**
+ * Constitor P-9: in the shell these views have no side column and no button for it, because the shell's
+ * menu offers their lists. The other views keep it: there it holds what exists nowhere else.
+ */
+const NO_ASIDE = ['home', 'tasks', 'email', 'crm'];
 
 const startsHidden = (app: string) =>
   inConstitorShell && !KEEPS_ASIDE.includes(app);

@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import {
   type PromoAction,
   SidebarPromotion,
@@ -53,6 +54,8 @@ export function ConnectorImportPromotion(props: {
   secondaryAction?: PromoAction;
   class?: string;
 }): JSX.Element {
+  // Constitor P-12: no import offers inside the shell.
+  if (inConstitorShell) return null;
   const flagOn = useImportFlags();
   const config = () =>
     offeredCategory(IMPORT_CATEGORIES[props.category], flagOn);
