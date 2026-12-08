@@ -81,6 +81,9 @@ const RESIZE_GUTTER = 1;
 /** In these views the side column is the list or the only way to a section, so it stays. */
 const KEEPS_ASIDE = ['channels', 'settings'];
 
+/** Constitor P-9: in the shell these views have no side column and no button for it. */
+const NO_ASIDE = ['home'];
+
 const startsHidden = (app: string) =>
   inConstitorShell && !KEEPS_ASIDE.includes(app);
 
@@ -222,6 +225,10 @@ function Root(props: ViewShellRootProps) {
     return key;
   };
 
+  const noAside = () =>
+    local.aside === false ||
+    (inConstitorShell && NO_ASIDE.includes(local.asidePreferenceKey ?? ''));
+
   const asideScale = () =>
     isTouchDevice() && !atLayoutBreakpoint() ? WIDE_TOUCH_ASIDE_SCALE : 1;
   const asideLayout = (): AsideLayout => {
@@ -321,7 +328,7 @@ function Root(props: ViewShellRootProps) {
   // A list aside takes turns with Main in narrow layouts rather than
   // overlaying it, so the overlay and its open state don't apply there.
   const narrowList = (): 'list' | 'main' | undefined => {
-    if (!local.asideList || local.aside === false || !atLayoutBreakpoint()) {
+    if (!local.asideList || noAside() || !atLayoutBreakpoint()) {
       return undefined;
     }
     return local.asideList.open ? 'main' : 'list';
@@ -332,7 +339,7 @@ function Root(props: ViewShellRootProps) {
     const list = narrowList();
     if (list) return list === 'list' ? 'docked' : 'collapsed';
 
-    return local.aside === false ||
+    return noAside() ||
       (atLayoutBreakpoint()
         ? !narrowAsideOpen()
         : wideAsideCollapsed() && !asidePinned())
@@ -469,7 +476,7 @@ function Root(props: ViewShellRootProps) {
       isCollapsed: () => asideMode() === 'collapsed',
       canCollapse: () =>
         local.asidePreferenceKey !== undefined &&
-        local.aside !== false &&
+        !noAside() &&
         !asidePinned() &&
         !narrowList(),
       isOverlay: asideOverlay,
