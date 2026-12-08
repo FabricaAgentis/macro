@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Match, Show, Switch } from 'solid-js';
 import { TUTORIALS, type Tutorial } from '../catalog';
@@ -61,7 +62,8 @@ function Entry(props: {
     onDismiss: state.dismiss,
   });
   return (
-    <Show when={!state.dismissed()}>
+    // Constitor P-12: no tutorials of the vendor inside the shell.
+    <Show when={!inConstitorShell && !state.dismissed()}>
       <Switch>
         <Match when={props.variant === 'row'}>
           <TutorialRowView {...entry()} />
