@@ -4,6 +4,7 @@ import {
   ViewSidebar,
 } from '@app/components/view-shell';
 import { useSuggestionsFlag } from '@app/features/suggestions/use-suggestions-flag';
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { DebugSuspense } from '@channel/DebugSuspense';
 import { DragDropWrapper } from '@core/component/AI/component/DragDrop';
 import { ChatInputProvider } from '@core/component/AI/context';
@@ -56,12 +57,15 @@ export function HomeChatStart() {
           >
             <div class="self-end" />
             <div class="min-w-0">
-              <DebugSuspense
-                name="Home.agent-composer"
-                fallback={<div class="min-h-24" />}
-              >
-                <HomeAgentComposer autoFocus={false} />
-              </DebugSuspense>
+              {/* Constitor P-11: in the shell the one agent input is ours, in the agent column. */}
+              <Show when={!inConstitorShell}>
+                <DebugSuspense
+                  name="Home.agent-composer"
+                  fallback={<div class="min-h-24" />}
+                >
+                  <HomeAgentComposer autoFocus={false} />
+                </DebugSuspense>
+              </Show>
             </div>
             <div class="min-h-0 min-w-0 pb-8">
               {/* With suggestions on, today and the top priorities sit below the composer. */}
