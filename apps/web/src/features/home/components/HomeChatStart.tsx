@@ -27,7 +27,8 @@ export function HomeChatStart() {
     shell.aside.isCollapsed() || shell.aside.isOverlay();
   return (
     <ChatInputProvider>
-      <Show when={showHomeTopBar()}>
+      {/* Constitor P-12: the shell names the page itself, so Home starts at its content. */}
+      <Show when={!inConstitorShell && showHomeTopBar()}>
         <ViewShell.TopBar>
           <ViewSidebar.Title caret={false}>Home</ViewSidebar.Title>
         </ViewShell.TopBar>
@@ -39,7 +40,7 @@ export function HomeChatStart() {
             anchors the greeting above center with .newchat padding 24/64. Home only renders that bar
             when the list is collapsed, so reserve the same offset here.
           */}
-          <Show when={!showHomeTopBar()}>
+          <Show when={!inConstitorShell && !showHomeTopBar()}>
             <div
               class="h-12 shrink-0"
               aria-hidden="true"
@@ -47,11 +48,14 @@ export function HomeChatStart() {
             />
           </Show>
           <div
-            class="mx-auto grid min-h-64 min-w-0 w-full max-w-180 flex-1 grid-cols-1 pt-6 pb-16"
+            class="mx-auto grid min-h-64 min-w-0 w-full max-w-180 flex-1 grid-cols-1 pb-16"
             classList={{
-              'grid-rows-[max(0px,calc(40%-60px))_auto_1fr]': !suggestions(),
+              'pt-6': !inConstitorShell,
+              'pt-3 grid-rows-[0_auto_1fr]': inConstitorShell,
+              'grid-rows-[max(0px,calc(40%-60px))_auto_1fr]':
+                !inConstitorShell && !suggestions(),
               // Today and the priorities need the room below the composer.
-              'grid-rows-[2.5rem_auto_1fr]': suggestions(),
+              'grid-rows-[2.5rem_auto_1fr]': !inConstitorShell && suggestions(),
             }}
             data-home-composer-align="agents"
           >

@@ -9,6 +9,13 @@ const mocks = vi.hoisted(() => ({
   asideCollapsed: false,
   asideOverlay: false,
   suggestionsEnabled: false,
+  inShell: false,
+}));
+
+vi.mock('@app/lib/constitor-shell', () => ({
+  get inConstitorShell() {
+    return mocks.inShell;
+  },
 }));
 
 vi.mock('@app/components/view-shell', () => ({
@@ -54,6 +61,7 @@ beforeEach(() => {
   mocks.asideCollapsed = false;
   mocks.asideOverlay = false;
   mocks.suggestionsEnabled = false;
+  mocks.inShell = false;
 });
 afterEach(cleanup);
 
@@ -99,5 +107,21 @@ describe('Home below the composer', () => {
     renderHome();
 
     expect(await screen.findByTestId('home-today')).toBeTruthy();
+  });
+});
+
+describe('Home inside the Constitor shell', () => {
+  it('starts at today, without its own title bar or the empty composer space', async () => {
+    mocks.inShell = true;
+    mocks.asideCollapsed = true;
+    mocks.suggestionsEnabled = true;
+    renderHome();
+
+    expect(await screen.findByTestId('home-today')).toBeTruthy();
+    expect(screen.queryByTestId('home-topbar')).toBeNull();
+    expect(screen.queryByTestId('home-agent-composer')).toBeNull();
+    const grid = document.querySelector('[data-home-composer-align="agents"]');
+    expect(grid?.className).toContain('grid-rows-[0_auto_1fr]');
+    expect(grid?.className).not.toContain('pt-6');
   });
 });
