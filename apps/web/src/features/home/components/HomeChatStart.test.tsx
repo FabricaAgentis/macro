@@ -111,17 +111,17 @@ describe('Home below the composer', () => {
 });
 
 describe('Home inside the Constitor shell', () => {
-  it('starts at today, without its own title bar or the empty composer space', async () => {
+  it('keeps Home chrome but hides only the Macro agent composer', async () => {
     mocks.inShell = true;
     mocks.asideCollapsed = true;
     mocks.suggestionsEnabled = true;
     renderHome();
 
     expect(await screen.findByTestId('home-today')).toBeTruthy();
-    expect(screen.queryByTestId('home-topbar')).toBeNull();
+    expect(screen.queryByTestId('home-topbar')).toBeTruthy();
     expect(screen.queryByTestId('home-agent-composer')).toBeNull();
     const grid = document.querySelector('[data-home-composer-align="agents"]');
-    expect(grid?.className).toContain('grid-rows-[0_auto_1fr]');
-    expect(grid?.className).not.toContain('pt-6');
+    expect(grid?.className).toContain('pt-6');
+    expect(grid?.className).toContain('grid-rows-[2.5rem_auto_1fr]');
   });
 });

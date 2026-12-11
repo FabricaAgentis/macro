@@ -78,29 +78,6 @@ import {
 
 const RESIZE_GUTTER = 1;
 
-/** In these views the side column is the list or the only way to a section, so it stays. */
-const KEEPS_ASIDE = ['channels', 'settings'];
-
-/**
- * Constitor P-9: in the shell these views have no side column and no button for it, because the shell's
- * menu offers their lists. The other views keep it: there it holds what exists nowhere else.
- */
-/** Socius primary routes: Constitor's macro submenu already lists these sections (T-1948). */
-export const CONSTITOR_SHELL_NO_ASIDE = [
-  'home',
-  'tasks',
-  'email',
-  'crm',
-  'documents',
-  'calendar',
-  'channels',
-] as const;
-
-const NO_ASIDE: readonly string[] = CONSTITOR_SHELL_NO_ASIDE;
-
-const startsHidden = (app: string) =>
-  inConstitorShell && !KEEPS_ASIDE.includes(app);
-
 /** Where a shell with `asidePreferenceKey` saves whether its navigation is hidden. */
 export function asideCollapsedPreferenceKey(app: string) {
   const place = inConstitorShell ? 'constitor:' : '';
@@ -210,7 +187,7 @@ function Root(props: ViewShellRootProps) {
     ? (panel?.navigationCollapsed ?? createSignal(false))
     : local.asidePreferenceKey
       ? usePreference(asideCollapsedPreferenceKey(local.asidePreferenceKey), {
-          default: startsHidden(local.asidePreferenceKey),
+          default: false,
         })
       : createSignal(false);
   // A width the user dragged to wins over the configured default.
@@ -239,9 +216,7 @@ function Root(props: ViewShellRootProps) {
     return key;
   };
 
-  const noAside = () =>
-    local.aside === false ||
-    (inConstitorShell && NO_ASIDE.includes(local.asidePreferenceKey ?? ''));
+  const noAside = () => local.aside === false;
 
   const asideScale = () =>
     isTouchDevice() && !atLayoutBreakpoint() ? WIDE_TOUCH_ASIDE_SCALE : 1;

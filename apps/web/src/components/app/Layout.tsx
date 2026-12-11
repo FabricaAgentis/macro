@@ -356,7 +356,7 @@ export function AppChrome(props: ParentProps) {
           {/* The rail and each view's switcher share the rail preferences. */}
           <SidebarPrefsProvider>
             <ViewSwitcherContext.Provider value={ViewSwitcher}>
-              <Show when={isSidebarVisible() && !inConstitorShell}>
+              <Show when={isSidebarVisible()}>
                 <SidebarRail />
               </Show>
               <PageContent>

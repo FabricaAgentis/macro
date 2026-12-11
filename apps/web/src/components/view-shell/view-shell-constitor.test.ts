@@ -4,18 +4,15 @@ vi.mock('@app/lib/constitor-shell', () => ({
   inConstitorShell: true,
 }));
 
-import { CONSTITOR_SHELL_NO_ASIDE } from './ViewShell';
+import { asideCollapsedPreferenceKey } from './ViewShell';
 
 describe('Constitor embedded view shell', () => {
-  it('hides the view aside for Socius primary routes', () => {
-    expect(CONSTITOR_SHELL_NO_ASIDE).toEqual([
-      'home',
-      'tasks',
-      'email',
-      'crm',
-      'documents',
-      'calendar',
-      'channels',
-    ]);
+  it('keeps view asides scoped but not forced closed in the shell', () => {
+    expect(asideCollapsedPreferenceKey('tasks')).toBe(
+      'macro:pref:view-sidebar:collapsed:constitor:tasks'
+    );
+    expect(asideCollapsedPreferenceKey('settings')).toBe(
+      'macro:pref:view-sidebar:collapsed:constitor:settings'
+    );
   });
 });
