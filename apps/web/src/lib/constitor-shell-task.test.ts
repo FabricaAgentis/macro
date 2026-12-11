@@ -90,6 +90,41 @@ describe('task messages to the Constitor shell', () => {
     ).toBe(true);
   });
 
+  it('posts the tasks tab and named project in the path report', async () => {
+    const posts: Post[] = [];
+    const self = {};
+    vi.stubGlobal('window', {
+      self,
+      top: {},
+      location: {
+        ancestorOrigins: ['https://app.constitor.ai'],
+        search: 's0.tasks.tab=team-tasks',
+        pathname: '/app/tasks',
+      },
+      parent: {
+        postMessage(data: unknown, origin: string) {
+          posts.push({ data, origin });
+        },
+      },
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: () => {},
+      sessionStorage: { getItem: () => null, setItem() {} },
+    });
+    await loadShell();
+    expect(
+      posts.find(
+        (post) =>
+          typeof post.data === 'object' &&
+          post.data !== null &&
+          'type' in post.data &&
+          (post.data as { type: string }).type === 'constitor:path'
+      )?.data
+    ).toEqual({
+      type: 'constitor:path',
+      path: '/app/tasks?s0.tasks.tab=team-tasks',
+    });
+  });
+
   it('posts nothing about the task when the page is not inside the shell', async () => {
     const posts: Post[] = [];
     installWindow(posts, false);

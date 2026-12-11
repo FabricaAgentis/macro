@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { CLI_COMMANDS, MACRO_MCP_CONFIG, MACRO_MCP_URL } from './mcpConstants';
 
-const HANDBOOK_MCP_URL = 'https://handbook-mcp.constitor.ai/mcp';
+const HANDBOOK_MCP_URL = 'https://handbook-mcp.constitor.ai/api/mcp';
 
 it('points the connect modal at the Constitor handbook MCP as constitor', () => {
   expect(MACRO_MCP_URL).toBe(HANDBOOK_MCP_URL);

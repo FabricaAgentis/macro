@@ -85,7 +85,18 @@ const KEEPS_ASIDE = ['channels', 'settings'];
  * Constitor P-9: in the shell these views have no side column and no button for it, because the shell's
  * menu offers their lists. The other views keep it: there it holds what exists nowhere else.
  */
-const NO_ASIDE = ['home', 'tasks', 'email', 'crm'];
+/** Socius primary routes: Constitor's macro submenu already lists these sections (T-1948). */
+export const CONSTITOR_SHELL_NO_ASIDE = [
+  'home',
+  'tasks',
+  'email',
+  'crm',
+  'documents',
+  'calendar',
+  'channels',
+] as const;
+
+const NO_ASIDE: readonly string[] = CONSTITOR_SHELL_NO_ASIDE;
 
 const startsHidden = (app: string) =>
   inConstitorShell && !KEEPS_ASIDE.includes(app);

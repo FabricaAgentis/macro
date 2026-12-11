@@ -7,6 +7,7 @@ import {
 } from '@app/features/next-soup/actions';
 import { TasksCreateAction } from '@app/features/tasks-view/tasks-create-action';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { constitorProjectDeepLinkName } from '@app/lib/constitor-shell';
 import { createSearchParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { globalSplitManager } from '@app/signal/splitLayout';
@@ -192,6 +193,24 @@ function ProjectsCollectionHost(props: ProjectsTabProps) {
   usePending('projects.collection', () => {
     if (savedViews && !savedViews.ready()) return false;
     return collection.state().kind === 'loading';
+  });
+  createEffect(() => {
+    const name = constitorProjectDeepLinkName(
+      window.location.pathname,
+      window.location.search
+    );
+    if (!name) return;
+    const state = collection.state();
+    if (state.kind !== 'ready') return;
+    const match = state.rows.find((row) => row.project.name === name);
+    if (!match) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('project')) return;
+    params.delete('project');
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+    open(match.project.id);
   });
   // URL history restores the entry snapshot, not the latest layout selection.
   const entryLayout = collection.layout();

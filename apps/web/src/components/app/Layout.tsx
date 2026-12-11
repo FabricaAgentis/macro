@@ -177,7 +177,10 @@ export function RootFrame(props: ParentProps) {
 
   onMount(() => {
     onCleanup(installRowPress());
-    if (sessionStorage.getItem('showUpgradeModal') === 'true') {
+    if (
+      !inConstitorShell &&
+      sessionStorage.getItem('showUpgradeModal') === 'true'
+    ) {
       showPaywall();
       sessionStorage.removeItem('showUpgradeModal');
     }
@@ -199,12 +202,12 @@ export function RootFrame(props: ParentProps) {
           <DesktopTitleBar />
         </Show>
         <BundleUpdateProgressBar />
-        <Show when={paywallOpen()}>
+        <Show when={paywallOpen() && !inConstitorShell}>
           <Suspense>
             <Paywall />
           </Suspense>
         </Show>
-        <Show when={usageLimitOpen()}>
+        <Show when={usageLimitOpen() && !inConstitorShell}>
           <AiUsageLimitDialog />
         </Show>
         <div class="min-h-0 flex-1 flex flex-col">
@@ -306,7 +309,9 @@ export function AppChrome(props: ParentProps) {
             <LocalRuntimeHost />
           </Show>
           <NativeShareSheet />
-          <MacroMcpSetupModal />
+          <Show when={!inConstitorShell}>
+            <MacroMcpSetupModal />
+          </Show>
           <CreateChannelModal />
           <Show when={companyDialogUsed()}>
             <Suspense>

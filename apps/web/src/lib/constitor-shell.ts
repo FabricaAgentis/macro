@@ -14,15 +14,67 @@ export const inConstitorShell: boolean =
   (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
     CONSTITOR_ORIGIN;
 
-/** The shell needs the page and the mail folder, nothing else from the address (search words, ids). */
+const MAIL_TAB = 's0.mail.tab';
+const TASKS_TAB = 's0.tasks.tab';
+const CRM_TAB = 's0.crm.tab';
+
+/**
+ * The page Socius reports to Constitor (issue 2179): the section path and the query keys the
+ * shell menu understands — mail folder, tasks tab, CRM tab, or a named project on Projects.
+ */
+export function constitorShellReportedPath(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  const segments = pathname.split('/').filter(Boolean);
+
+  let base: string;
+  const queryParts: string[] = [];
+
+  if (segments[0] === 'app' && segments[1] === 'tasks' && segments[2] === 'projects') {
+    base = '/app/tasks/projects';
+    const project = params.get('project');
+    if (project) queryParts.push(`project=${encodeURIComponent(project)}`);
+  } else if (segments[0] === 'app' && segments[1] === 'tasks') {
+    base = '/app/tasks';
+    const tab = params.get(TASKS_TAB);
+    if (tab) queryParts.push(`${TASKS_TAB}=${encodeURIComponent(tab)}`);
+  } else if (segments[0] === 'app' && segments[1] === 'mail') {
+    base = '/app/mail';
+    const tab = params.get(MAIL_TAB);
+    if (tab) queryParts.push(`${MAIL_TAB}=${encodeURIComponent(tab)}`);
+  } else if (segments[0] === 'app' && segments[1] === 'companies') {
+    base = '/app/companies';
+    const tab = params.get(CRM_TAB);
+    if (tab) queryParts.push(`${CRM_TAB}=${encodeURIComponent(tab)}`);
+  } else {
+    base = pathname.split('/').slice(0, 3).join('/') || pathname;
+  }
+
+  return queryParts.length ? `${base}?${queryParts.join('&')}` : base;
+}
+
+/** Constitor opens `/app/tasks/projects?project=<name>`; Socius resolves the name once the list is ready. */
+export function constitorProjectDeepLinkName(
+  pathname: string,
+  search: string
+): string | undefined {
+  if (!inConstitorShell) return undefined;
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] !== 'app' || segments[1] !== 'tasks' || segments[2] !== 'projects') {
+    return undefined;
+  }
+  if (segments.length > 3) return undefined;
+  const name = new URLSearchParams(search).get('project');
+  return name ?? undefined;
+}
+
 function reportPath() {
-  const tab = new URLSearchParams(window.location.search).get('s0.mail.tab');
-  const query = tab ? `?s0.mail.tab=${encodeURIComponent(tab)}` : '';
-  const page = window.location.pathname.split('/').slice(0, 3).join('/');
   window.parent.postMessage(
     {
       type: 'constitor:path',
-      path: `${page}${query}`,
+      path: constitorShellReportedPath(
+        window.location.pathname,
+        window.location.search
+      ),
     },
     CONSTITOR_ORIGIN
   );
