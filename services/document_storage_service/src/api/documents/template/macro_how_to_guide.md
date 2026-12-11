@@ -20,10 +20,6 @@ For example, you can always type @ to open the **mentions** menu. Go ahead, try 
 
 Mentions allow you to create **bidirectional links** to any document, contact, channel, etc. Anything inside of Macro can be mentioned. 
 
-For example here is **task** mention: <m-document-mention>{"documentId":"LEARN_ABOUT_TASKS_ID","blockName":"task","documentName":"LEARN_ABOUT_TASKS_NAME","blockParams":{},"collapsed":false}</m-document-mention>. And here is the same mention, rendered as a card:
-
-<m-document-card>{"documentId":"LEARN_ABOUT_TASKS_ID","blockName":"task","documentName":"LEARN_ABOUT_TASKS_NAME","blockParams":{},"previewBox":["100%","400px"],"previewData":null}</m-document-card>
-
 Sometimes mentioning has special powers. For example, if you mention a user in a **message** or in a **document comment**, Macro will notify that user that they've been mentioned.
 
 > **Tip:** You can see every place that a document has been mentioned in the References sections of the document's info panel.

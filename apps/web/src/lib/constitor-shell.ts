@@ -97,3 +97,13 @@ function readShellLanguage(): ShellLanguage | undefined {
 
 /** Set only inside the Constitor shell, and only when the shell said which language it shows. */
 export const constitorLanguage: ShellLanguage | undefined = readShellLanguage();
+ * P-14 (constituo issue 2179): the task bar of Constitor. "Start in Battalion" asks the shell to open the task in
+ * Constitor, where the run is started. Nothing leaves for an outside tool.
+ */
+export function startInBattalion(taskId: string, name: string) {
+  if (!inConstitorShell) return;
+  window.parent.postMessage(
+    { type: 'constitor:start-in-battalion', taskId, name },
+    CONSTITOR_ORIGIN
+  );
+}
