@@ -49,29 +49,10 @@ struct StarterTask {
     priority: PriorityOption,
 }
 
-const STARTER_TASKS: [StarterTask; 3] = [
-    StarterTask {
-        name: "Intro to tasks",
-        template: include_str!("./template/learn_about_tasks.md"),
-        id_placeholder: "LEARN_ABOUT_TASKS_ID",
-        name_placeholder: "LEARN_ABOUT_TASKS_NAME",
-        priority: PriorityOption::High,
-    },
-    StarterTask {
-        name: "Advanced task features",
-        template: include_str!("./template/advanced_task_features.md"),
-        id_placeholder: "ADVANCED_TASK_FEATURES_ID",
-        name_placeholder: "ADVANCED_TASK_FEATURES_NAME",
-        priority: PriorityOption::Medium,
-    },
-    StarterTask {
-        name: "How we use tasks at Macro",
-        template: include_str!("./template/how_we_use_tasks.md"),
-        id_placeholder: "HOW_WE_USE_TASKS_ID",
-        name_placeholder: "HOW_WE_USE_TASKS_NAME",
-        priority: PriorityOption::Low,
-    },
-];
+// Constitor P-14 (constituo issue 2179): no starter tasks. The three Macro sample tasks ("Intro to tasks" and
+// two more) are not seeded for a new person; the Constitor task list starts empty. The struct and the code that
+// fills the templates stay, so an upstream update keeps merging.
+const STARTER_TASKS: [StarterTask; 0] = [];
 
 /// Gateway push sent after each attempt publishes its available starter content,
 /// including the guide favorite when available. Signup seeding is fire-and-forget,

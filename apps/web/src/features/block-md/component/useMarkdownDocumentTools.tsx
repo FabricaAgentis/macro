@@ -2,6 +2,7 @@ import {
   ChatWithAgentIcon,
   openChatWithAgent,
 } from '@app/features/chat/ChatWithAgentButton';
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { t } from '@app/lib/i18n';
 import type { BlockTool } from '@components/app/block-tool';
 import type { FileOperation } from '@components/app/split-layout/components/SplitFileMenu';
@@ -142,12 +143,13 @@ export function useMarkdownDocumentTools() {
       label: 'Ask Socius',
       icon: ChatWithAgentIcon,
       action: () => openChatWithAgent(chatEntity()),
+      condition: () => !inConstitorShell,
     },
     codeActions: {
       label: 'Code Actions',
       icon: TerminalWindowIcon,
       action: () => {},
-      condition: () => isTask,
+      condition: () => isTask && !inConstitorShell,
       children: dispatchAgentActions.all,
     },
     share: {
