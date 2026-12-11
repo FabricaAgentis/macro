@@ -39,6 +39,27 @@ it('checks identity with an existing login marker', async () => {
   expect(shouldQueryUserInfo()).toBe(true);
 });
 
+it.each([
+  '/app/tasks',
+  '/app/tasks/',
+  '/app/tasks/time/week',
+  '/app/mail',
+  '/app/home',
+])('probes identity on %s without a login hint', async (pathname) => {
+  window.location.pathname = pathname;
+  const { shouldQueryUserInfo } = await import('./user-info-gate');
+  expect(shouldQueryUserInfo()).toBe(true);
+});
+
+it.each(['/app', '/app/', '/app/welcome', '/app/login', '/app/signup'])(
+  'does not probe %s without a login hint',
+  async (pathname) => {
+    window.location.pathname = pathname;
+    const { shouldQueryUserInfo } = await import('./user-info-gate');
+    expect(shouldQueryUserInfo()).toBe(false);
+  }
+);
+
 it('wakes an anonymous identity observer when another tab publishes a login marker', async () => {
   const { shouldQueryUserInfo } = await import('./user-info-gate');
   expect(shouldQueryUserInfo()).toBe(false);

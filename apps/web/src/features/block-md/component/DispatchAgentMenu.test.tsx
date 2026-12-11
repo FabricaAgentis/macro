@@ -1,6 +1,9 @@
 import { render } from '@solidjs/testing-library';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useDispatchAgentAction } from './DispatchAgentMenu';
+import {
+  HANDBOOK_FIRST_INSTRUCTION,
+  useDispatchAgentAction,
+} from './DispatchAgentMenu';
 
 const mocks = vi.hoisted(() => ({
   kind: 'document',
@@ -49,6 +52,8 @@ vi.mock('./MarkdownNameProvider', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  localStorage.clear();
   mocks.kind = 'document';
   mocks.shortId.mockResolvedValue({ isOk: () => true, value: 'DOC-1' });
   mocks.branchName.mockResolvedValue({
@@ -74,6 +79,9 @@ it('copies document context without asking for a task branch or showing a succes
   const { result, dispose } = actions();
   expect(await result.executeLastUsed()).toBe(true);
   expect(mocks.copy).toHaveBeenCalledWith(
+    expect.stringContaining(`${HANDBOOK_FIRST_INSTRUCTION}\n\n`)
+  );
+  expect(mocks.copy).toHaveBeenCalledWith(
     expect.stringContaining('<document identifier="DOC-1">')
   );
   expect(mocks.copy).toHaveBeenCalledWith(
@@ -93,6 +101,34 @@ it('keeps task branch context and toast feedback for menu actions', async () => 
   );
   expect(mocks.shortId).not.toHaveBeenCalled();
   expect(mocks.success).toHaveBeenCalledOnce();
+  dispose();
+});
+
+it('starts every task prompt with the handbook instruction', async () => {
+  mocks.kind = 'task';
+  const opened: string[] = [];
+  vi.spyOn(window, 'open').mockImplementation((url) => {
+    opened.push(String(url));
+    return null;
+  });
+  const { result, dispose } = actions();
+  const copy = result.lastUsed();
+  const names = result.platformActions.map((action) => action.name);
+  expect(names).toEqual(['Claude Code Web', 'Codex Desktop', 'Cursor', 'Zed']);
+  expect(await result.executeAction(result.lastUsed())).toBe(true);
+  for (const action of result.platformActions) {
+    expect(await result.executeAction(action)).toBe(true);
+  }
+  const encoded = encodeURIComponent(HANDBOOK_FIRST_INSTRUCTION);
+  expect(opened).toHaveLength(result.platformActions.length);
+  for (const url of opened) {
+    expect(url.includes(encoded)).toBe(true);
+  }
+  const copied = mocks.copy.mock.calls.at(-1)?.[0] as string;
+  expect(
+    copied.startsWith(`${HANDBOOK_FIRST_INSTRUCTION}\n\nWork on Socius task`)
+  ).toBe(true);
+  await result.executeAction(copy, { silent: true });
   dispose();
 });
 

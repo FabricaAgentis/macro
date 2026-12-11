@@ -28,6 +28,14 @@ import { useMarkdownName } from './MarkdownNameProvider';
 
 const LAST_USED_KEY = 'dispatch-agent-last-used';
 
+/** First line of every start prompt: Copy as prompt, Cursor, Claude Code, OpenCode, Codex, and Zed. */
+export const HANDBOOK_FIRST_INSTRUCTION =
+  'Before acting, read handbook_core and handbook_search via the Constitor Handbook MCP.';
+
+function startPrompt(body: string[]): string {
+  return [HANDBOOK_FIRST_INSTRUCTION, '', ...body].join('\n');
+}
+
 type PromptComment = {
   author: string;
   createdAt?: string | null;
@@ -130,7 +138,7 @@ async function generateDocumentPrompt(
     'If you have the Socius MCP server enabled, use it to gather additional context about this document.'
   );
 
-  return lines.join('\n');
+  return startPrompt(lines);
 }
 
 async function generateTaskPrompt(
@@ -177,7 +185,7 @@ async function generateTaskPrompt(
     'Keep the pull request description concise, succinct, and useful. No need for test cases or verification steps — just describe exactly what the PR solves and how, and include a link back to the original session if applicable.'
   );
 
-  return lines.join('\n');
+  return startPrompt(lines);
 }
 
 type AgentAction = {
