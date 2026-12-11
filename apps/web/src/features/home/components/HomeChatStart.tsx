@@ -27,8 +27,7 @@ export function HomeChatStart() {
     shell.aside.isCollapsed() || shell.aside.isOverlay();
   return (
     <ChatInputProvider>
-      {/* Constitor P-12: the shell names the page itself, so Home starts at its content. */}
-      <Show when={!inConstitorShell && showHomeTopBar()}>
+      <Show when={showHomeTopBar()}>
         <ViewShell.TopBar>
           <ViewSidebar.Title caret={false}>Home</ViewSidebar.Title>
         </ViewShell.TopBar>
@@ -40,7 +39,7 @@ export function HomeChatStart() {
             anchors the greeting above center with .newchat padding 24/64. Home only renders that bar
             when the list is collapsed, so reserve the same offset here.
           */}
-          <Show when={!inConstitorShell && !showHomeTopBar()}>
+          <Show when={!showHomeTopBar()}>
             <div
               class="h-12 shrink-0"
               aria-hidden="true"
@@ -48,20 +47,17 @@ export function HomeChatStart() {
             />
           </Show>
           <div
-            class="mx-auto grid min-h-64 min-w-0 w-full max-w-180 flex-1 grid-cols-1 pb-16"
+            class="mx-auto grid min-h-64 min-w-0 w-full max-w-180 flex-1 grid-cols-1 pb-16 pt-6"
             classList={{
-              'pt-6': !inConstitorShell,
-              'pt-3 grid-rows-[0_auto_1fr]': inConstitorShell,
-              'grid-rows-[max(0px,calc(40%-60px))_auto_1fr]':
-                !inConstitorShell && !suggestions(),
+              'grid-rows-[max(0px,calc(40%-60px))_auto_1fr]': !suggestions(),
               // Today and the priorities need the room below the composer.
-              'grid-rows-[2.5rem_auto_1fr]': !inConstitorShell && suggestions(),
+              'grid-rows-[2.5rem_auto_1fr]': suggestions(),
             }}
             data-home-composer-align="agents"
           >
             <div class="self-end" />
             <div class="min-w-0">
-              {/* Constitor P-11: in the shell the one agent input is ours, in the agent column. */}
+              {/* Battalion owns agent chat in the Constitor shell; Macro Agents stay off. */}
               <Show when={!inConstitorShell}>
                 <DebugSuspense
                   name="Home.agent-composer"

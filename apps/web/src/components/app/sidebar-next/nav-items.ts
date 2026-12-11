@@ -1,4 +1,5 @@
 import { EXTERNAL_VIEW_PATH, LIST_VIEW_PATHS } from '@app/constants/list-views';
+import { isConstitorShellStrippedNavItem } from '@app/lib/constitor-shell';
 import { calendarPath } from '@app/features/calendar-view/calendar-url';
 import { t } from '@app/lib/i18n';
 import type { SidebarItem } from '@components/app/app-sidebar/sidebar';
@@ -256,6 +257,7 @@ export const isNavItemAvailable = (
   item: SidebarNextNavItem,
   gates: NavItemGates
 ): boolean => {
+  if (isConstitorShellStrippedNavItem(item.id)) return false;
   if (item.id === 'notifications') return gates.showNotifications;
   if (item.id === 'for-you') return gates.showForYou;
   if (item.id === 'companies') return gates.showCustomers;

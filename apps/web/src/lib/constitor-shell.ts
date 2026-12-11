@@ -1,7 +1,7 @@
 /**
- * Constitor P-9 (constituo issue 2179, D195): inside the Constitor shell, Socius is only the content column.
- * The shell brings the menu, the agent and the breadcrumbs, so the rail and the AI buttons are off and
- * the view sidebar starts closed. Outside a frame nothing changes.
+ * Constitor Socius shell (T-1948, D195): framed at `app.constitor.ai` with `constitor_shell=1`.
+ * Macro keeps its native rail and view sidebars; only Macro Agents and bottom SaaS chrome are off.
+ * Path reporting, language sync, and the task bar stay for the shell. Outside a frame nothing changes.
  */
 
 /** The only page that is told where Socius is. The browser drops the message for any other parent. */
@@ -13,6 +13,11 @@ export const inConstitorShell: boolean =
   window.self !== window.top &&
   (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
     CONSTITOR_ORIGIN;
+
+/** Rail destinations and similar chrome that Constitor replaces with Battalion. */
+export function isConstitorShellStrippedNavItem(id: string): boolean {
+  return inConstitorShell && id === 'agents';
+}
 
 const MAIL_TAB = 's0.mail.tab';
 const TASKS_TAB = 's0.tasks.tab';
