@@ -52,3 +52,48 @@ export function constitorCrmTool(
   if (!inConstitorShell) return undefined;
   return CRM_TOOLS.find((tool) => tab === `constitor:${tool}`);
 }
+
+/**
+ * Constitor P-13 (constituo issue 2040): one language choice for both apps. The shell puts the language it shows
+ * in the frame address (`lang=nl` or `lang=en`), and Socius follows it, whatever language the account holds.
+ * The choice is kept for the tab, because a page inside Socius loads again without that address.
+ */
+const SHELL_LANGUAGE_KEY = 'constitor:lang';
+
+export type ShellLanguage = 'nl' | 'en';
+
+function isShellLanguage(value: unknown): value is ShellLanguage {
+  return value === 'nl' || value === 'en';
+}
+
+/** The language the shell asked for: the address first, else the one kept for this tab. */
+export function shellLanguageFrom(
+  search: string,
+  stored: string | null | undefined
+): ShellLanguage | undefined {
+  const asked = new URLSearchParams(search).get('lang');
+  if (isShellLanguage(asked)) return asked;
+  return isShellLanguage(stored) ? stored : undefined;
+}
+
+function readShellLanguage(): ShellLanguage | undefined {
+  if (!inConstitorShell) return undefined;
+  let stored: string | null = null;
+  try {
+    stored = window.sessionStorage.getItem(SHELL_LANGUAGE_KEY);
+  } catch {
+    // Storage may be unavailable; the address still decides for this load.
+  }
+  const language = shellLanguageFrom(window.location.search, stored);
+  if (language && language !== stored) {
+    try {
+      window.sessionStorage.setItem(SHELL_LANGUAGE_KEY, language);
+    } catch {
+      // The language still applies to this load.
+    }
+  }
+  return language;
+}
+
+/** Set only inside the Constitor shell, and only when the shell said which language it shows. */
+export const constitorLanguage: ShellLanguage | undefined = readShellLanguage();
