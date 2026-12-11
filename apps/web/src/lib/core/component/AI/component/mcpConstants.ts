@@ -1,4 +1,4 @@
-export const MACRO_MCP_URL = 'https://handbook-mcp.constitor.ai/mcp';
+export const MACRO_MCP_URL = 'https://handbook-mcp.constitor.ai/api/mcp';
 
 export const MACRO_MCP_CONFIG = JSON.stringify(
   {

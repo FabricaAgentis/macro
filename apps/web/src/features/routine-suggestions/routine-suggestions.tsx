@@ -2,6 +2,7 @@ import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
 import { createPromotionVisibility } from '@app/features/sidebar-promotion/sidebar-promotion';
 import { analytics } from '@app/lib/analytics';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { t } from '@app/lib/i18n';
 import {
   beginInteraction,
@@ -228,7 +229,7 @@ export function SidebarRoutineSuggestions(props: {
 }) {
   const enabled = useRoutineSuggestionsEnabled();
   return (
-    <Show when={enabled() && !isTouchDevice()}>
+    <Show when={enabled() && !isTouchDevice() && !inConstitorShell}>
       <SidebarCard surface={props.surface} class={props.class} />
     </Show>
   );

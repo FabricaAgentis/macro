@@ -145,7 +145,7 @@ export function TutorialSidebarItem(props: {
   named?: boolean;
 }) {
   return (
-    <Show when={availableTutorial(props.tutorial)}>
+    <Show when={!inConstitorShell && availableTutorial(props.tutorial)}>
       {(tutorial) => (
         <Entry tutorial={tutorial()} variant="sidebar" named={props.named} />
       )}
