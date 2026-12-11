@@ -26,14 +26,18 @@ const TEAM_TEAM: Option<TeamLinkShareDefault> = Some(TeamLinkShareDefault(Some(L
 const TEAM_OFF: Option<TeamLinkShareDefault> = Some(TeamLinkShareDefault(None));
 
 #[test]
-fn document_constructor_without_team_uses_entity_defaults() {
-    assert_eq!(
-        SharePermissionV2::new_document_share_permission(Some(FileType::Md), None),
-        share(Some(LinkShare::Public), Some(AccessLevel::Edit))
-    );
+fn document_constructor_without_team_is_private() {
+    // Constitor (T-1819): markdown with no team is LinkShareState::Off, not PUBLIC/edit.
+    let markdown = SharePermissionV2::new_document_share_permission(Some(FileType::Md), None);
+    assert_eq!(markdown, share(None, None));
+    assert_eq!(markdown.link_share_state(), LinkShareState::Off);
     assert_eq!(
         SharePermissionV2::new_document_share_permission(Some(FileType::Pdf), None),
         share(None, None)
+    );
+    assert_eq!(
+        SharePermissionV2::new_document_share_permission(None, None).link_share_state(),
+        LinkShareState::Off
     );
 }
 
