@@ -285,6 +285,7 @@ export function useDispatchAgentAction() {
     lastUsed,
     executeAction,
     executeLastUsed: () => executeAction(lastUsed(), { silent: true }),
+    platformActions: PLATFORM_ACTIONS,
   };
 }
 

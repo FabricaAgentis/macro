@@ -99,13 +99,39 @@ function readShellLanguage(): ShellLanguage | undefined {
 export const constitorLanguage: ShellLanguage | undefined = readShellLanguage();
 
 /**
- * P-14 (constituo issue 2179): the task bar of Constitor. "Start in Battalion" asks the shell to open the task in
- * Constitor, where the run is started. Nothing leaves for an outside tool.
+ * P-14 (constituo issue 2179, T-1755): the task bar of Constitor. The bar tells the shell which task is
+ * open, then "Start in Battalion", "Start in Cursor", "Start in Claude Code" and "Start in OpenCode" ask
+ * the shell to start that task. Each message stays inside the frame.
  */
-export function startInBattalion(taskId: string, name: string) {
+type ShellTaskMessage =
+  | 'constitor:task-context'
+  | 'constitor:start-in-battalion'
+  | 'constitor:start-in-cursor'
+  | 'constitor:start-in-claude-code'
+  | 'constitor:start-in-opencode';
+
+function postShellTask(type: ShellTaskMessage, taskId: string, name: string) {
   if (!inConstitorShell) return;
-  window.parent.postMessage(
-    { type: 'constitor:start-in-battalion', taskId, name },
-    CONSTITOR_ORIGIN
-  );
+  window.parent.postMessage({ type, taskId, name }, CONSTITOR_ORIGIN);
+}
+
+/** The open task, so the shell can enable its own start buttons before a click on the bar. */
+export function reportTaskContext(taskId: string, name: string) {
+  postShellTask('constitor:task-context', taskId, name);
+}
+
+export function startInBattalion(taskId: string, name: string) {
+  postShellTask('constitor:start-in-battalion', taskId, name);
+}
+
+export function startInCursor(taskId: string, name: string) {
+  postShellTask('constitor:start-in-cursor', taskId, name);
+}
+
+export function startInClaudeCode(taskId: string, name: string) {
+  postShellTask('constitor:start-in-claude-code', taskId, name);
+}
+
+export function startInOpenCode(taskId: string, name: string) {
+  postShellTask('constitor:start-in-opencode', taskId, name);
 }
