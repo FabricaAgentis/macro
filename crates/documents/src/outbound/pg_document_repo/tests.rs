@@ -1241,8 +1241,9 @@ async fn test_create_document_writes_link_share_fields(pool: Pool<Postgres>) {
 
     let result = share_permission_columns(&pool, &document.document_id).await;
 
-    assert_eq!(result.link_share.as_deref(), Some("PUBLIC"));
-    assert_eq!(result.link_share_access_level.as_deref(), Some("edit"));
+    // Constitor (T-1819): the no-team markdown default is private, so both columns stay null.
+    assert_eq!(result.link_share.as_deref(), None);
+    assert_eq!(result.link_share_access_level.as_deref(), None);
 }
 
 #[sqlx::test(

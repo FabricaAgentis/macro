@@ -131,7 +131,14 @@ impl SharePermissionV2 {
             _ => (None, None),
         };
 
-        let (link_share, link_share_access_level) = Self::resolve(team_default, entity_default);
+        // Constitor (T-1819): a document with no owner team starts private (LinkShareState::Off).
+        // Upstream still opens markdown as PUBLIC/edit in that case. A team default still wins,
+        // and markdown keeps Edit when that default is a scope.
+        let (link_share, link_share_access_level) = if team_default.is_none() {
+            (None, None)
+        } else {
+            Self::resolve(team_default, entity_default)
+        };
         Self::new(link_share, link_share_access_level)
     }
 

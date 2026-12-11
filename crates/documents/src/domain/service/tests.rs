@@ -2547,17 +2547,9 @@ async fn create_document_repo_receives_team_derived_share_permission() {
 }
 
 #[tokio::test]
-async fn create_document_repo_receives_entity_default_without_team() {
-    use models_permissions::share_permission::LinkShare;
-    use models_permissions::share_permission::access_level::AccessLevel;
-
-    create_document_with_team_default(
-        None,
-        FileType::Md,
-        Some(LinkShare::Public),
-        Some(AccessLevel::Edit),
-    )
-    .await;
+async fn create_document_repo_receives_private_share_without_team() {
+    // Constitor (T-1819): no owner team means link sharing stays off, including markdown.
+    create_document_with_team_default(None, FileType::Md, None, None).await;
     create_document_with_team_default(None, FileType::Txt, None, None).await;
 }
 
