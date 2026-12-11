@@ -1,9 +1,9 @@
-export const MACRO_MCP_URL = 'https://mcp-server.macro.com/mcp';
+export const MACRO_MCP_URL = 'https://handbook-mcp.constitor.ai/mcp';
 
 export const MACRO_MCP_CONFIG = JSON.stringify(
   {
     mcpServers: {
-      macro: {
+      constitor: {
         type: 'http',
         url: MACRO_MCP_URL,
       },
@@ -17,12 +17,12 @@ export const CLI_COMMANDS = [
   {
     key: 'claude-cli',
     label: 'Claude Code',
-    command: `claude mcp add --transport http macro ${MACRO_MCP_URL}`,
+    command: `claude mcp add --transport http constitor ${MACRO_MCP_URL}`,
   },
   {
     key: 'codex-cli',
     label: 'Codex CLI',
-    command: `codex mcp add macro --url ${MACRO_MCP_URL}`,
+    command: `codex mcp add constitor --url ${MACRO_MCP_URL}`,
   },
 ] as const;
 
