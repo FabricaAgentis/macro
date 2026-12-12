@@ -9,7 +9,7 @@ function installWindow(posts: Post[], framed: boolean) {
     top: framed ? {} : self,
     location: {
       ancestorOrigins: ['https://app.constitor.ai'],
-      search: '',
+      search: 'constitor_shell=1',
       pathname: '/d/tasks',
     },
     parent: {
@@ -98,7 +98,7 @@ describe('task messages to the Constitor shell', () => {
       top: {},
       location: {
         ancestorOrigins: ['https://app.constitor.ai'],
-        search: 's0.tasks.tab=team-tasks',
+        search: 'constitor_shell=1&s0.tasks.tab=team-tasks',
         pathname: '/app/tasks',
       },
       parent: {

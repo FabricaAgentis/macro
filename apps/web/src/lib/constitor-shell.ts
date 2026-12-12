@@ -1,18 +1,29 @@
 /**
- * Constitor Socius shell (T-1948, D195): framed at `app.constitor.ai` with `constitor_shell=1`.
- * Macro keeps its native rail and view sidebars; only Macro Agents and bottom SaaS chrome are off.
- * Path reporting, language sync, and the task bar stay for the shell. Outside a frame nothing changes.
+ * Constitor Socius shell (T-1948, D195, ME-225): framed at `app.constitor.ai` with `constitor_shell=1`.
+ * The narrow icon rail is hidden; module sidebars and workspaces stay native. Agents and bottom SaaS
+ * chrome are off. Path reporting, language sync, parent navigation, task writes, and the task bar
+ * stay for the shell. Outside embed mode nothing changes.
  */
 
 /** The only page that is told where Socius is. The browser drops the message for any other parent. */
-const CONSTITOR_ORIGIN = 'https://app.constitor.ai';
+export const CONSTITOR_PARENT_ORIGIN = 'https://app.constitor.ai';
 
-/** Framed by Constitor. A browser without ancestorOrigins cannot say who frames us; frame-ancestors decides there. */
+const CONSTITOR_ORIGIN = CONSTITOR_PARENT_ORIGIN;
+
+export function isConstitorShellQuery(search: string): boolean {
+  return new URLSearchParams(search).get('constitor_shell') === '1';
+}
+
+/** Framed by Constitor with `constitor_shell=1`. Without ancestorOrigins, frame-ancestors decides. */
 export const inConstitorShell: boolean =
   typeof window !== 'undefined' &&
+  isConstitorShellQuery(window.location.search) &&
   window.self !== window.top &&
   (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
     CONSTITOR_ORIGIN;
+
+/** JM 12 Dec 2026 (ME-225): Constitor owns the left icon rail; hide Socius's narrow strip only. */
+export const constitorShellHidesIconRail = inConstitorShell;
 
 /** Rail destinations and similar chrome that Constitor replaces with Battalion. */
 export function isConstitorShellStrippedNavItem(id: string): boolean {

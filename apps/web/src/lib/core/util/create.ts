@@ -18,6 +18,8 @@ import { storageServiceClient } from '@service-storage/client';
 import { AccessLevel } from '@service-storage/generated/schemas/accessLevel';
 import type { PropertyInput } from '@service-storage/generated/schemas/propertyInput';
 import { uploadToPresignedUrl } from '@service-storage/util/uploadToPresignedUrl';
+import { constitorShellNotifyTaskCreate } from '@app/lib/constitor-shell-task-write';
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { err, ok } from 'neverthrow';
 import { decodeBase64Bytes } from './base64';
 import { contentHash } from './hash';
@@ -168,6 +170,14 @@ async function createTaskResponse(
           },
         },
       ];
+
+  if (inConstitorShell) {
+    const shell = await constitorShellNotifyTaskCreate({
+      ...args,
+      propertyValues,
+    });
+    if (!shell.ok) return;
+  }
 
   // Create task, properties, and sync-service content in one backend-owned lifecycle.
   const result = await storageServiceClient.createTask({
