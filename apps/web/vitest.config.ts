@@ -109,6 +109,7 @@ export default defineConfig({
         test: {
           include: [
             'src/lib/core/**/*.{test,spec}.{ts,tsx}',
+            'src/lib/constitor-shell*.{test,spec}.{ts,tsx}',
             'src/lib/split-router/**/*.{test,spec}.{ts,tsx}',
           ],
           name: 'core',

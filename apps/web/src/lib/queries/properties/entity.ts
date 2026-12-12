@@ -1,4 +1,6 @@
 import { analytics } from '@app/lib/analytics';
+import { inConstitorShell } from '@app/lib/constitor-shell';
+import { constitorShellNotifyTaskPropertySaves } from '@app/lib/constitor-shell-task-write';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';
@@ -781,9 +783,22 @@ export function useBulkSaveEntityPropertiesMutation(
       return graphqlMutation.error ?? null;
     },
     mutate(variables) {
-      graphqlMutation.mutate(variables);
+      if (!inConstitorShell) {
+        graphqlMutation.mutate(variables);
+        return;
+      }
+      void constitorShellNotifyTaskPropertySaves(variables)
+        .then(() => {
+          graphqlMutation.mutate(variables);
+        })
+        .catch((error: Error) => {
+          reportBulkPropertySaveFailure(error);
+        });
     },
     async mutateAsync(variables) {
+      if (inConstitorShell) {
+        await constitorShellNotifyTaskPropertySaves(variables);
+      }
       const result = await graphqlMutation.mutateAsync(variables);
       if (result.error) throw result.error;
     },

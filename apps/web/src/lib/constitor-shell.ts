@@ -1,11 +1,18 @@
 /**
- * Constitor Socius shell (T-1948, D195): framed at `app.constitor.ai` with `constitor_shell=1`.
- * Macro keeps its native rail and view sidebars; only Macro Agents and bottom SaaS chrome are off.
- * Path reporting, language sync, and the task bar stay for the shell. Outside a frame nothing changes.
+ * Constitor Socius shell (T-1948, D195, ME-225): framed at `app.constitor.ai` with `constitor_shell=1`.
+ * The narrow icon rail is hidden; module sidebars and workspaces stay native. Agents and bottom SaaS
+ * chrome are off. Path reporting, language sync, parent navigation, task writes, and the task bar
+ * stay for the shell. Outside embed mode nothing changes.
  */
 
 /** The only page that is told where Socius is. The browser drops the message for any other parent. */
-const CONSTITOR_ORIGIN = 'https://app.constitor.ai';
+export const CONSTITOR_PARENT_ORIGIN = 'https://app.constitor.ai';
+
+const CONSTITOR_ORIGIN = CONSTITOR_PARENT_ORIGIN;
+
+export function isConstitorShellQuery(search: string): boolean {
+  return new URLSearchParams(search).get('constitor_shell') === '1';
+}
 
 /** Framed by Constitor. A browser without ancestorOrigins cannot say who frames us; frame-ancestors decides there. */
 export const inConstitorShell: boolean =
@@ -13,6 +20,9 @@ export const inConstitorShell: boolean =
   window.self !== window.top &&
   (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
     CONSTITOR_ORIGIN;
+
+/** JM 12 Dec 2026 (ME-225): Constitor owns the left icon rail; hide Socius's narrow strip only. */
+export const constitorShellHidesIconRail = inConstitorShell;
 
 /** Rail destinations and similar chrome that Constitor replaces with Battalion. */
 export function isConstitorShellStrippedNavItem(id: string): boolean {
@@ -27,14 +37,21 @@ const CRM_TAB = 's0.crm.tab';
  * The page Socius reports to Constitor (issue 2179): the section path and the query keys the
  * shell menu understands — mail folder, tasks tab, CRM tab, or a named project on Projects.
  */
-export function constitorShellReportedPath(pathname: string, search: string): string {
+export function constitorShellReportedPath(
+  pathname: string,
+  search: string
+): string {
   const params = new URLSearchParams(search);
   const segments = pathname.split('/').filter(Boolean);
 
   let base: string;
   const queryParts: string[] = [];
 
-  if (segments[0] === 'app' && segments[1] === 'tasks' && segments[2] === 'projects') {
+  if (
+    segments[0] === 'app' &&
+    segments[1] === 'tasks' &&
+    segments[2] === 'projects'
+  ) {
     base = '/app/tasks/projects';
     const project = params.get('project');
     if (project) queryParts.push(`project=${encodeURIComponent(project)}`);
@@ -64,7 +81,11 @@ export function constitorProjectDeepLinkName(
 ): string | undefined {
   if (!inConstitorShell) return undefined;
   const segments = pathname.split('/').filter(Boolean);
-  if (segments[0] !== 'app' || segments[1] !== 'tasks' || segments[2] !== 'projects') {
+  if (
+    segments[0] !== 'app' ||
+    segments[1] !== 'tasks' ||
+    segments[2] !== 'projects'
+  ) {
     return undefined;
   }
   if (segments.length > 3) return undefined;

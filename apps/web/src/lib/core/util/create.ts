@@ -1,4 +1,6 @@
 import { analytics } from '@app/lib/analytics';
+import { inConstitorShell } from '@app/lib/constitor-shell';
+import { constitorShellNotifyTaskCreate } from '@app/lib/constitor-shell-task-write';
 import type { CodeFileExtension } from '@block-code/util/languageSupport';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { cacheSessionGeneration } from '@graphql-cache/session-generation';
@@ -168,6 +170,18 @@ async function createTaskResponse(
           },
         },
       ];
+
+  if (inConstitorShell) {
+    const shell = await constitorShellNotifyTaskCreate({
+      title: args?.title,
+      content: args?.content,
+      projectId: args?.projectId,
+      propertyValues,
+    });
+    if (!shell.ok) return;
+    // Company OS owns the create; projection lands the task in Macro (no local duplicate).
+    return;
+  }
 
   // Create task, properties, and sync-service content in one backend-owned lifecycle.
   const result = await storageServiceClient.createTask({

@@ -1,4 +1,3 @@
-import { inConstitorShell } from '@app/lib/constitor-shell';
 import { ViewSwitcherContext } from '@app/components/view-shell';
 import Banner from '@app/features/auth/banner/Banner';
 import { CalendarPermissionPrompt } from '@app/features/auth/CalendarPermissionPrompt';
@@ -33,9 +32,14 @@ import { NativeShareSheet } from '@app/features/sharing/native-share-sheet/Nativ
 import { StatusBanner } from '@app/features/system-status/components/StatusBanner';
 import { useBannerStatus } from '@app/features/system-status/primitives/use-banner-status';
 import { ShowFeatureFlag } from '@app/lib/analytics/posthog';
+import {
+  constitorShellHidesIconRail,
+  inConstitorShell,
+} from '@app/lib/constitor-shell';
 import { mountGlobalFocusListener } from '@app/signal/focus';
 import { CreateChannelModal } from '@channel/CreateChannelModal';
 import { GoToHotkeys } from '@components/app/app-sidebar/sidebar';
+import { ConstitorShellBridge } from '@components/app/ConstitorShellBridge';
 import { registerMailtoComposerHandler } from '@components/app/mailtoComposerHandler';
 import { SidebarRail } from '@components/app/sidebar-next/sidebar-rail';
 import { SidebarPrefsProvider } from '@components/app/sidebar-next/use-sidebar-prefs';
@@ -356,9 +360,10 @@ export function AppChrome(props: ParentProps) {
           {/* The rail and each view's switcher share the rail preferences. */}
           <SidebarPrefsProvider>
             <ViewSwitcherContext.Provider value={ViewSwitcher}>
-              <Show when={isSidebarVisible()}>
+              <Show when={isSidebarVisible() && !constitorShellHidesIconRail}>
                 <SidebarRail />
               </Show>
+              <ConstitorShellBridge />
               <PageContent>
                 {/* Route loading must not detach the chrome or mobile
                     navigation; the route draws its own loading state. */}
