@@ -70,7 +70,9 @@ export function sociusPathToRouterPath(path: string): string {
 }
 
 /** Client-side destination for `constitor:navigate` (no full reload). */
-export function constitorNavigateTarget(message: ConstitorNavigateMessage): string {
+export function constitorNavigateTarget(
+  message: ConstitorNavigateMessage
+): string {
   if (message.path) return sociusPathToRouterPath(message.path);
   return MODULE_ROUTES[message.module];
 }

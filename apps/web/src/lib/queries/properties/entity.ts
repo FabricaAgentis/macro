@@ -1,6 +1,6 @@
 import { analytics } from '@app/lib/analytics';
-import { constitorShellNotifyTaskPropertySaves } from '@app/lib/constitor-shell-task-write';
 import { inConstitorShell } from '@app/lib/constitor-shell';
+import { constitorShellNotifyTaskPropertySaves } from '@app/lib/constitor-shell-task-write';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';

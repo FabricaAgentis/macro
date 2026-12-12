@@ -3,7 +3,11 @@ import {
   inConstitorShell,
 } from '@app/lib/constitor-shell';
 import { SYSTEM_PROPERTY_IDS } from '@property/constants';
-import type { Property, PropertyApiValues, PropertyDefinitionDomain } from '@property/types';
+import type {
+  Property,
+  PropertyApiValues,
+  PropertyDefinitionDomain,
+} from '@property/types';
 import { isInstantiatedProperty } from '@property/utils/typeGuards';
 import type { BulkSaveEntityPropertiesInput } from '@queries/properties/graphql/entity';
 import type { PropertyInput } from '@service-storage/generated/schemas/propertyInput';

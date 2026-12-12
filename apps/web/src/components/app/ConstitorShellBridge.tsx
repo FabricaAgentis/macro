@@ -1,4 +1,7 @@
-import { inConstitorShell, CONSTITOR_PARENT_ORIGIN } from '@app/lib/constitor-shell';
+import {
+  CONSTITOR_PARENT_ORIGIN,
+  inConstitorShell,
+} from '@app/lib/constitor-shell';
 import {
   constitorNavigateTarget,
   parseConstitorNavigateMessage,

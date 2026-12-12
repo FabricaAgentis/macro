@@ -38,14 +38,21 @@ const CRM_TAB = 's0.crm.tab';
  * The page Socius reports to Constitor (issue 2179): the section path and the query keys the
  * shell menu understands — mail folder, tasks tab, CRM tab, or a named project on Projects.
  */
-export function constitorShellReportedPath(pathname: string, search: string): string {
+export function constitorShellReportedPath(
+  pathname: string,
+  search: string
+): string {
   const params = new URLSearchParams(search);
   const segments = pathname.split('/').filter(Boolean);
 
   let base: string;
   const queryParts: string[] = [];
 
-  if (segments[0] === 'app' && segments[1] === 'tasks' && segments[2] === 'projects') {
+  if (
+    segments[0] === 'app' &&
+    segments[1] === 'tasks' &&
+    segments[2] === 'projects'
+  ) {
     base = '/app/tasks/projects';
     const project = params.get('project');
     if (project) queryParts.push(`project=${encodeURIComponent(project)}`);
@@ -75,7 +82,11 @@ export function constitorProjectDeepLinkName(
 ): string | undefined {
   if (!inConstitorShell) return undefined;
   const segments = pathname.split('/').filter(Boolean);
-  if (segments[0] !== 'app' || segments[1] !== 'tasks' || segments[2] !== 'projects') {
+  if (
+    segments[0] !== 'app' ||
+    segments[1] !== 'tasks' ||
+    segments[2] !== 'projects'
+  ) {
     return undefined;
   }
   if (segments.length > 3) return undefined;
