@@ -14,10 +14,9 @@ export function isConstitorShellQuery(search: string): boolean {
   return new URLSearchParams(search).get('constitor_shell') === '1';
 }
 
-/** Framed by Constitor with `constitor_shell=1`. Without ancestorOrigins, frame-ancestors decides. */
+/** Framed by Constitor. A browser without ancestorOrigins cannot say who frames us; frame-ancestors decides there. */
 export const inConstitorShell: boolean =
   typeof window !== 'undefined' &&
-  isConstitorShellQuery(window.location.search) &&
   window.self !== window.top &&
   (window.location.ancestorOrigins?.[0] ?? CONSTITOR_ORIGIN) ===
     CONSTITOR_ORIGIN;

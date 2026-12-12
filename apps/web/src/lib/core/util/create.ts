@@ -173,10 +173,14 @@ async function createTaskResponse(
 
   if (inConstitorShell) {
     const shell = await constitorShellNotifyTaskCreate({
-      ...args,
+      title: args?.title,
+      content: args?.content,
+      projectId: args?.projectId,
       propertyValues,
     });
     if (!shell.ok) return;
+    // Company OS owns the create; projection lands the task in Macro (no local duplicate).
+    return;
   }
 
   // Create task, properties, and sync-service content in one backend-owned lifecycle.

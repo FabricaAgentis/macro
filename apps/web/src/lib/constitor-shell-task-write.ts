@@ -104,11 +104,9 @@ export async function constitorShellNotifyTaskCreate(
 ): Promise<ConstitorTaskWriteResult> {
   return requestConstitorTaskWrite('create', {
     title: args?.title ?? '',
-    content: args?.content ?? '',
-    projectId: args?.projectId,
+    description: args?.content ?? '',
+    project_id: args?.projectId,
     propertyValues: args?.propertyValues,
-    shareWithTeam: args?.shareWithTeam,
-    pinnedPropertyDefinitionIds: args?.pinnedPropertyDefinitionIds,
   });
 }
 

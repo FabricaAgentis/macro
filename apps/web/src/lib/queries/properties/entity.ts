@@ -783,7 +783,17 @@ export function useBulkSaveEntityPropertiesMutation(
       return graphqlMutation.error ?? null;
     },
     mutate(variables) {
-      graphqlMutation.mutate(variables);
+      if (!inConstitorShell) {
+        graphqlMutation.mutate(variables);
+        return;
+      }
+      void constitorShellNotifyTaskPropertySaves(variables)
+        .then(() => {
+          graphqlMutation.mutate(variables);
+        })
+        .catch((error: Error) => {
+          reportBulkPropertySaveFailure(error);
+        });
     },
     async mutateAsync(variables) {
       if (inConstitorShell) {
