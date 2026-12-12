@@ -18,6 +18,7 @@ export type ConstitorTaskWriteResult = {
   ok: boolean;
   task?: unknown;
   error?: string;
+  passthrough?: boolean;
 };
 
 type Pending = {
@@ -36,6 +37,7 @@ function isTaskWriteResult(data: unknown): data is {
   ok: boolean;
   task?: unknown;
   error?: string;
+  passthrough?: boolean;
 } {
   if (typeof data !== 'object' || data === null) return false;
   const record = data as Record<string, unknown>;
@@ -63,6 +65,7 @@ export function ensureConstitorTaskWriteListener(): void {
       task: event.data.task,
       error:
         typeof event.data.error === 'string' ? event.data.error : undefined,
+      passthrough: event.data.passthrough === true ? true : undefined,
     });
   });
 }
