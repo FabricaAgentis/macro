@@ -21,9 +21,7 @@ async function loadTaskWrite() {
     },
     addEventListener(type: string, handler: EventListener) {
       if (type === 'message') {
-        (
-          window as unknown as { __handler: EventListener }
-        ).__handler = handler;
+        (window as unknown as { __handler: EventListener }).__handler = handler;
       }
     },
   });
@@ -58,5 +56,22 @@ describe('constitor:task-write adapter', () => {
       },
     } as MessageEvent);
     await expect(pending).resolves.toEqual({ ok: true, task: { id: 'co-1' } });
+  });
+
+  it('propagates passthrough: true from shell task-write-result', async () => {
+    const mod = await loadTaskWrite();
+    const pending = mod.requestConstitorTaskWrite('create', { title: 'T' });
+    const handler = (window as unknown as { __handler: EventListener })
+      .__handler;
+    handler({
+      origin: 'https://app.constitor.ai',
+      data: {
+        type: 'constitor:task-write-result',
+        requestId: 'req-1',
+        ok: true,
+        passthrough: true,
+      },
+    } as MessageEvent);
+    await expect(pending).resolves.toEqual({ ok: true, passthrough: true });
   });
 });

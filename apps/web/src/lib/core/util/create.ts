@@ -178,9 +178,11 @@ async function createTaskResponse(
       projectId: args?.projectId,
       propertyValues,
     });
-    if (!shell.ok) return;
-    // Company OS owns the create; projection lands the task in Macro (no local duplicate).
-    return;
+    if (!shell.passthrough) {
+      if (!shell.ok) return;
+      // Company OS owns the create; projection lands the task in Macro (no local duplicate).
+      return;
+    }
   }
 
   // Create task, properties, and sync-service content in one backend-owned lifecycle.
