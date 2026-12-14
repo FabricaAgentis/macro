@@ -286,6 +286,9 @@ services:
   search_processing_service:
     <<: [*common-env, *rust-services-image]
     command: ["/app/out/search_processing_service"]
+    # Fork addition: the PDF library the service loads from its working directory.
+    volumes:
+      - ./services/search_processing_service/pdfium-lib:/app/pdfium-lib:ro
     ports:
       - "8092:8080"
     environment:

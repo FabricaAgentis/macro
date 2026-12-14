@@ -8,6 +8,7 @@ use macro_env_var::maybe_env_vars;
 
 use crate::AppContext;
 use crate::inbound::s3_notification::object_created_events_from_body;
+use crate::inbound::search_relay::SearchRelay;
 
 const LOCALSTACK_ACCOUNT_ID: &str = "000000000000";
 const QUEUE_NAME: &str = "document-upload-finalizer-queue";
@@ -24,7 +25,9 @@ pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow
         .unwrap_or_else(default_queue_url);
     let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
 
-    poll_forever(context, sqs_client, queue_url).await
+    let search_relay = SearchRelay::from_env()?;
+
+    poll_forever(context, search_relay, sqs_client, queue_url).await
 }
 
 fn default_queue_url() -> String {
@@ -39,6 +42,7 @@ fn default_queue_url() -> String {
 
 async fn poll_forever(
     context: Arc<AppContext>,
+    search_relay: Option<SearchRelay>,
     sqs_client: aws_sdk_sqs::Client,
     queue_url: String,
 ) -> Result<(), anyhow::Error> {
@@ -60,7 +64,7 @@ async fn poll_forever(
         };
 
         for message in response.messages.unwrap_or_default() {
-            let processed = handle_message(context.clone(), &message).await;
+            let processed = handle_message(context.clone(), search_relay.as_ref(), &message).await;
 
             match processed {
                 Ok(()) => delete_message(&sqs_client, &queue_url, &message).await,
@@ -89,7 +93,11 @@ async fn delete_message(sqs_client: &aws_sdk_sqs::Client, queue_url: &str, messa
     }
 }
 
-async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(), anyhow::Error> {
+async fn handle_message(
+    context: Arc<AppContext>,
+    search_relay: Option<&SearchRelay>,
+    message: &Message,
+) -> Result<(), anyhow::Error> {
     let Some(body) = &message.body else {
         tracing::warn!(
             ?message,
@@ -112,6 +120,12 @@ async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(
             .handle_object_created(event)
             .await
             .with_context(|| format!("failed to finalize upload for s3 key {key}"))?;
+        if let Some(search_relay) = search_relay {
+            search_relay
+                .relay(&key)
+                .await
+                .with_context(|| format!("failed to send s3 key {key} to search"))?;
+        }
     }
 
     Ok(())
