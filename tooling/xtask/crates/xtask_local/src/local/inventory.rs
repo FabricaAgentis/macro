@@ -70,13 +70,10 @@ impl RustService {
     /// that needs its own invocation costs a second build of the whole tree.
     ///
     /// `authentication_service` opts into local passwordless code responses and
-    /// out of the login-code throttles; `search_processing_service` opts out of
-    /// pdfium, whose bundled library is amd64-only and absent from the runtime
-    /// image.
+    /// out of the login-code throttles.
     pub fn local_features(&self) -> &'static [&'static str] {
         match self.cargo_bin {
             "authentication_service" => &["return_passwordless_code", "no_rate_limit"],
-            "search_processing_service" => &["no_pdf"],
             _ => &[],
         }
     }
@@ -314,9 +311,8 @@ pub const RUST_SERVICES: &[RustService] = &[
         host_port: Some(Port::SearchProcessing),
         path_prefix: None,
         is_websocket: false,
-        // Local-only. The default `pdf` feature bundles an amd64-only libpdfium,
-        // so local builds opt out with `no_pdf`. Dev/prod still deploy from the
-        // dedicated Dockerfile with PDF parsing on.
+        // Local-only. PDF parsing is on: the Compose file mounts libpdfium
+        // (amd64). Dev/prod still deploy from the dedicated Dockerfile.
         modes: &[Mode::Local],
         opt_in: false,
     },

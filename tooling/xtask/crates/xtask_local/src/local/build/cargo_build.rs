@@ -30,8 +30,7 @@ const JS_DEPENDENCY_DIRS: &[&str] = &[".", "packages/sdk"];
 /// package-scoped invocation would resolve features over a different package
 /// selection, and building it in this target dir invalidates shared dependency
 /// artifacts on every run: keep a service's local behavior additive, as
-/// `authentication_service`'s `no_rate_limit` and `search_processing_service`'s
-/// `no_pdf` are.
+/// `authentication_service`'s `no_rate_limit` is.
 ///
 /// A target with none of the registry dependencies built yet is first seeded
 /// from the machine's [`dep_cache`] (once per cache entry), and a build whose
