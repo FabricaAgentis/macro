@@ -1,3 +1,4 @@
+import { inConstitorShell } from '@app/lib/constitor-shell';
 import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -13,6 +14,7 @@ import {
   animateStepChange,
   focusStepHeading,
 } from '../components/motion/step-change';
+import { NoTeamNotice } from '../components/no-team-notice';
 import { OnboardingShell } from '../components/onboarding-shell';
 import { StepFallback } from '../components/step-fallback';
 import { OnboardingTrustDetails } from '../components/trust-details';
@@ -154,6 +156,18 @@ export function OnboardingFlowView(props: {
   };
   const welcomeAwaitsTeams = () =>
     storyStep() === 'welcome' && teamDirectory.teams().t === 'loading';
+  // Constitor P-17: inside Constitor, no team and no invite ends here.
+  const withoutTeam = () => {
+    if (!inConstitorShell) return false;
+    const teams = teamDirectory.teams();
+    const invites = teamDirectory.invites();
+    return (
+      teams.t === 'ready' &&
+      invites.t === 'ready' &&
+      teams.value.length === 0 &&
+      invites.value.length === 0
+    );
+  };
   const licensed = () => {
     const viewer = context.viewer();
     return viewer.t === 'signed-in' && viewer.viewer.licensed;
@@ -220,10 +234,14 @@ export function OnboardingFlowView(props: {
   return (
     <OnboardingShell
       wide
-      onBack={back()}
+      onBack={withoutTeam() ? undefined : back()}
       overlay={
         <Show
-          when={(LOCAL_ONLY || canBypassOnboarding(viewerEmail())) && step()}
+          when={
+            !withoutTeam() &&
+            (LOCAL_ONLY || canBypassOnboarding(viewerEmail())) &&
+            step()
+          }
         >
           {(current) => (
             <BypassButton
@@ -261,6 +279,9 @@ export function OnboardingFlowView(props: {
     >
       <div ref={content} class="flex flex-col gap-8">
         <Switch fallback={<StepFallback />}>
+          <Match when={withoutTeam()}>
+            <NoTeamNotice />
+          </Match>
           <Match when={welcomeAwaitsTeams()}>
             <StepFallback />
           </Match>
