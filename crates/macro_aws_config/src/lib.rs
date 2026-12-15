@@ -5,6 +5,13 @@
 pub use aws_config::SdkConfig;
 use macro_env_var::maybe_env_var;
 
+mod s3_override;
+
+pub use s3_override::{
+    S3ClientSelection, S3ConfigError, S3CredentialSource, S3Env, external_s3_configured,
+    select_s3_client, shared_aws_uses_local_endpoint,
+};
+
 maybe_env_var! {
     #[derive(Clone)]
     pub struct LocalAwsUrl;
@@ -16,16 +23,61 @@ maybe_env_var! {
     pub struct LocalAwsPublicUrl;
 }
 
-/// Creates an S3 client
+/// Creates an S3 client.
+///
+/// `MACRO_S3_ENDPOINT_URL`, when set, selects that endpoint, `MACRO_S3_REGION`,
+/// and the `MACRO_S3_ACCESS_KEY_ID` / `MACRO_S3_SECRET_ACCESS_KEY` pair instead
+/// of the shared config. Other clients stay on [`get_macro_aws_config`].
+/// `MACRO_S3_FORCE_PATH_STYLE` overrides path-style for that endpoint; unset
+/// uses path-style. A missing companion variable panics: the client signature
+/// is infallible, and a half-configured external endpoint must not silently
+/// fall back to the shared credentials.
 #[cfg(feature = "s3")]
 pub async fn s3_client() -> aws_sdk_s3::Client {
-    let s3_config = aws_sdk_s3::config::Builder::from(&get_macro_aws_config().await)
-        .force_path_style(is_local_aws())
-        .build();
-    aws_sdk_s3::Client::from_conf(s3_config)
+    let selection = select_s3_client(&s3_override::s3_env_from_process())
+        .unwrap_or_else(|error| panic!("S3 client configuration is invalid: {error}"));
+    s3_client_from_selection(selection).await
 }
 
-/// Creates an SQS client
+#[cfg(feature = "s3")]
+async fn s3_client_from_selection(selection: S3ClientSelection) -> aws_sdk_s3::Client {
+    match selection.credentials {
+        S3CredentialSource::Shared => {
+            let s3_config = aws_sdk_s3::config::Builder::from(&get_macro_aws_config().await)
+                .force_path_style(selection.force_path_style)
+                .build();
+            aws_sdk_s3::Client::from_conf(s3_config)
+        }
+        S3CredentialSource::Static {
+            access_key_id,
+            secret_access_key,
+        } => {
+            // `select_s3_client` only returns static credentials with an endpoint.
+            let endpoint = selection
+                .endpoint_url
+                .expect("static S3 credentials include an endpoint");
+            let config = aws_sdk_s3::config::Builder::new()
+                .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
+                .region(aws_sdk_s3::config::Region::new(selection.region))
+                .credentials_provider(aws_sdk_s3::config::Credentials::new(
+                    access_key_id,
+                    secret_access_key,
+                    None,
+                    None,
+                    "macro-s3",
+                ))
+                .endpoint_url(endpoint)
+                .force_path_style(selection.force_path_style)
+                .build();
+            aws_sdk_s3::Client::from_conf(config)
+        }
+    }
+}
+
+/// Creates an SQS client from the shared config.
+///
+/// S3 overrides do not apply here. A local endpoint still serves SQS when S3
+/// points elsewhere.
 #[cfg(feature = "sqs")]
 pub async fn sqs_client() -> aws_sdk_sqs::Client {
     aws_sdk_sqs::Client::new(&get_macro_aws_config().await)
@@ -93,17 +145,23 @@ fn transform_local_url(url: &str, public_url: Option<&str>) -> String {
     format!("{origin}/{asset}{path}{query}")
 }
 
-/// Transforms a localstack url into one that will work within the app
+/// Transforms a localstack url into one that will work within the app.
+///
 /// For example, presigned urls for localstack come out as `http://{BUCKET_NAME}.localstack:{PORT}`
 /// but we need them to be formulated as `http://localhost:{PORT}/bucket-name`.
 /// `LOCAL_AWS_PUBLIC_URL`, when set by the local stack, supplies the browser-facing
 /// endpoint so named instances can use their HTTPS storage proxy.
+///
+/// When `MACRO_S3_ENDPOINT_URL` is set, the URL is returned unchanged so the
+/// browser can reach that endpoint directly.
 pub fn transform_aws_url(url: &str) -> String {
-    if is_local_aws() {
-        let public_url = LocalAwsPublicUrl::new();
-        return transform_local_url(url, public_url.as_ref().map(|url| url.as_ref()));
-    }
-    url.to_string()
+    let public_url = LocalAwsPublicUrl::new();
+    s3_override::rewrite_presigned_url(
+        url,
+        external_s3_configured(),
+        is_local_aws(),
+        public_url.as_ref().map(|url| url.as_ref()),
+    )
 }
 
 /// internal method to transform a browser-facing local url into one reachable

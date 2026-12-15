@@ -6450,6 +6450,7 @@
       "crates/contacts",
       "crates/cowlike",
       "crates/database_env_vars",
+      "crates/document_storage_service_client",
       "crates/document_sub_type",
       "crates/documents",
       "crates/docx_engine",
