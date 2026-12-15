@@ -103,7 +103,7 @@ export function FileSplitHeader(props: {
 
   const tools: BlockTool[] = [
     {
-      label: 'Ask Socius',
+      label: 'Ask Battalion',
       icon: ChatWithAgentIcon,
       action: () => fireAndForget(openChatWithAgent(chatEntity()), 'file'),
     },

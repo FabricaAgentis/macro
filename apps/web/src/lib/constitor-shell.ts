@@ -213,3 +213,46 @@ export function startInClaudeCode(taskId: string, name: string) {
 export function startInOpenCode(taskId: string, name: string) {
   postShellTask('constitor:start-in-opencode', taskId, name);
 }
+
+/**
+ * P-23 (Socius and Battalion 2): inside the shell every "Ask" button asks Battalion. The item goes to the agent
+ * column of Constitor; the supplier's assistant does not open. Outside the shell nothing changes.
+ */
+export const ASK_BATTALION_LABEL = 'Ask Battalion';
+
+export type ShellAskItem = {
+  kind: 'email' | 'document' | 'project' | 'chat' | 'channel' | 'pr';
+  id: string;
+  name: string;
+  fileType?: string;
+};
+
+const ASK_TEXT_LIMIT = 4_000;
+
+/** Mention markup becomes the name it shows, so the shell receives plain words. */
+export function shellAskText(text: string): string {
+  return text
+    .replace(/<m-[a-z-]+>([\s\S]*?)<\/m-[a-z-]+>/g, (_whole, body: string) => {
+      try {
+        const row = JSON.parse(body) as Record<string, unknown>;
+        const name = row.documentName ?? row.name ?? row.label;
+        return typeof name === 'string' ? name : '';
+      } catch {
+        return '';
+      }
+    })
+    .trim();
+}
+
+export function askBattalion(item: ShellAskItem | null, text: string): boolean {
+  if (!inConstitorShell) return false;
+  window.parent.postMessage(
+    {
+      type: 'constitor:ask-battalion',
+      item,
+      text: text.trim().slice(0, ASK_TEXT_LIMIT),
+    },
+    CONSTITOR_ORIGIN
+  );
+  return true;
+}

@@ -1,7 +1,12 @@
-import { inConstitorShell } from '@app/lib/constitor-shell';
 import { agentsRouteId } from '@app/features/agents-view/core/route';
 import { openAgentComposer } from '@app/features/agents-view/primitives/open-composer';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
+import {
+  ASK_BATTALION_LABEL,
+  askBattalion,
+  inConstitorShell,
+  shellAskText,
+} from '@app/lib/constitor-shell';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
@@ -67,6 +72,10 @@ async function createAndOpenAgent(seed: {
   /** Replaces this split's content instead of opening a new split. */
   replaceSplit?: SplitHandle;
 }) {
+  // P-23: inside Constitor the supplier's assistant never opens; the words go to Battalion.
+  if (inConstitorShell) {
+    return askBattalion(null, shellAskText(seed.message ?? seed.input ?? ''));
+  }
   const manager = globalSplitManager();
   if (!seed.replaceSplit && !manager) {
     toast.failure('Unable to open chat');
@@ -138,6 +147,22 @@ export async function openChatWithAgent(
   /** Typed after the mention, unsent, for the person to finish. */
   request = ''
 ) {
+  // P-23: inside Constitor the item goes to the agent column of Constitor.
+  if (inConstitorShell) {
+    return askBattalion(
+      entity.type === 'pr'
+        ? { kind: 'pr', id: entity.id, name: entity.url }
+        : {
+            kind: entity.type,
+            id: entity.id,
+            name: entity.name,
+            ...(entity.type === 'document' && entity.fileType
+              ? { fileType: entity.fileType }
+              : {}),
+          },
+      request
+    );
+  }
   const mention = `${entityMentionMarkdown(entity)} `;
   const input =
     entity.type === 'chat' ? `${CONTINUE_CHAT_PREFIX}${mention}` : mention;
@@ -191,8 +216,9 @@ export function ChatWithAgentButton(props: {
   grouped?: boolean;
   size?: ButtonSize;
 }) {
-  if (inConstitorShell) return null;
   const [opening, setOpening] = createSignal(false);
+  const label = () =>
+    inConstitorShell ? ASK_BATTALION_LABEL : (props.label ?? 'Chat');
   async function open() {
     if (opening() || props.disabled) return;
     setOpening(true);
@@ -206,8 +232,12 @@ export function ChatWithAgentButton(props: {
     <HeaderActionButton
       grouped={props.grouped}
       size={props.size}
-      tooltip={props.label ?? 'Chat with Agent'}
-      label={props.label ?? 'Chat'}
+      tooltip={
+        inConstitorShell
+          ? ASK_BATTALION_LABEL
+          : (props.label ?? 'Chat with Agent')
+      }
+      label={label()}
       icon={
         <AgentIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
       }
@@ -228,8 +258,12 @@ export function AskMacroButton(props: {
       grouped={props.grouped}
       size={props.size}
       onClick={() => openChatWithAgent(props.entity)}
-      tooltip={t('entityActions.askMacro')}
-      label={t('entityActions.askMacro')}
+      tooltip={
+        inConstitorShell ? ASK_BATTALION_LABEL : t('entityActions.askMacro')
+      }
+      label={
+        inConstitorShell ? ASK_BATTALION_LABEL : t('entityActions.askMacro')
+      }
       icon={
         <AgentIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
       }
