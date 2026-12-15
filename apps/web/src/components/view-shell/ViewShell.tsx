@@ -84,6 +84,16 @@ export function asideCollapsedPreferenceKey(app: string) {
   return `macro:pref:view-sidebar:collapsed:${place}${app}`;
 }
 
+/**
+ * Constitor P-18: framed by Constitor, a side column always starts open and the choice is not kept, so a browser
+ * never shows a module with its column closed from an earlier visit. Outside the frame the choice is saved.
+ */
+export function asideCollapsedSignal(app: string) {
+  return inConstitorShell
+    ? createSignal(false)
+    : usePreference(asideCollapsedPreferenceKey(app), { default: false });
+}
+
 export { useViewShell, type ViewShellLayout } from './view-shell-context';
 
 export type ViewShellRootProps = Omit<
@@ -186,9 +196,7 @@ function Root(props: ViewShellRootProps) {
   const [wideAsideCollapsed, setWideAsideCollapsed] = secondarySplit
     ? (panel?.navigationCollapsed ?? createSignal(false))
     : local.asidePreferenceKey
-      ? usePreference(asideCollapsedPreferenceKey(local.asidePreferenceKey), {
-          default: false,
-        })
+      ? asideCollapsedSignal(local.asidePreferenceKey)
       : createSignal(false);
   // A width the user dragged to wins over the configured default.
   const [chosenAsideWidth, setChosenAsideWidth] = local.asidePreferenceKey
