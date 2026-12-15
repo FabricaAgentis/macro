@@ -39,6 +39,7 @@ import {
 import { mountGlobalFocusListener } from '@app/signal/focus';
 import { CreateChannelModal } from '@channel/CreateChannelModal';
 import { GoToHotkeys } from '@components/app/app-sidebar/sidebar';
+import { NO_OWN_CONNECTIONS } from '@app/lib/no-own-connections';
 import { ConstitorShellBridge } from '@components/app/ConstitorShellBridge';
 import { registerMailtoComposerHandler } from '@components/app/mailtoComposerHandler';
 import { SidebarRail } from '@components/app/sidebar-next/sidebar-rail';
@@ -286,17 +287,21 @@ export function AppChrome(props: ParentProps) {
       </Show>
       <Suspense>
         <Show when={isAuthenticated()}>
-          <GithubReauthenticationPrompt />
+          <Show when={!NO_OWN_CONNECTIONS}>
+            <GithubReauthenticationPrompt />
+          </Show>
           <GmailReauthenticationPrompt />
-          <CalendarPermissionPrompt />
-          <ShowFeatureFlag flag={enableCalendarTimeZoneSetting}>
-            <CalendarTimeZonePrompt />
-          </ShowFeatureFlag>
-          <ShowFeatureFlag flag={enableWhatsappLinked}>
-            <Suspense>
-              <WhatsAppHistoryImportPrompt />
-            </Suspense>
-          </ShowFeatureFlag>
+          <Show when={!NO_OWN_CONNECTIONS}>
+            <CalendarPermissionPrompt />
+            <ShowFeatureFlag flag={enableCalendarTimeZoneSetting}>
+              <CalendarTimeZonePrompt />
+            </ShowFeatureFlag>
+            <ShowFeatureFlag flag={enableWhatsappLinked}>
+              <Suspense>
+                <WhatsAppHistoryImportPrompt />
+              </Suspense>
+            </ShowFeatureFlag>
+          </Show>
           <GlobalShortcuts />
           <Show when={!isTouchDevice()}>
             <GoToHotkeys />

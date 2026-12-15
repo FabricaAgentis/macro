@@ -25,6 +25,8 @@ interface ImportMetaEnv {
   readonly VITE_SSO_ONLY_IDP?: string;
   /** Constitor patch P-2: the identity broker's logout URL for this build. */
   readonly VITE_AUTH_LOGOUT_URL?: string;
+  /** Constitor patch P-19: Socius makes no connections of its own. */
+  readonly VITE_NO_OWN_CONNECTIONS?: string;
   readonly VITE_OTEL_EXPORTER_URL?: string;
   readonly VITE_OTEL_ENV?: string;
   readonly VITE_ENABLE_BROWSER_OTEL?: string;

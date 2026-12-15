@@ -1,4 +1,5 @@
 import { SearchBar } from '@app/components/view-shell';
+import { NO_OWN_CONNECTIONS } from '@app/lib/no-own-connections';
 import { toast } from '@core/component/Toast/Toast';
 import {
   clearPendingConnectApp,
@@ -238,12 +239,12 @@ function IntegrationsOverview(
     useAgentProviderItem(props.model, 'notion'),
   ];
   const emailItems = useEmailItems(props);
-  const otherItems = [
-    useGithubItem(props.model),
-    ...agentTools,
-    useGranolaItem(),
-    ...aiAppItems(props),
-  ];
+  const githubItem = useGithubItem(props.model);
+  const granolaItem = useGranolaItem();
+  // P-19: Socius keeps no connection of its own besides Gmail and Outlook.
+  const otherItems = NO_OWN_CONNECTIONS
+    ? []
+    : [githubItem, ...agentTools, granolaItem, ...aiAppItems(props)];
   // Agent tool rows need connector records; without them their state is unknown.
   const matching = () =>
     [...emailItems(), ...otherItems].filter(
@@ -255,7 +256,9 @@ function IntegrationsOverview(
   const available = () =>
     matching().filter((item) => item.status === 'available');
   const leftovers = () =>
-    props.model().leftovers.filter((row) => leftoverMatches(row, query()));
+    NO_OWN_CONNECTIONS
+      ? []
+      : props.model().leftovers.filter((row) => leftoverMatches(row, query()));
   // Servers the user added themselves lead the list.
   const customLeftovers = () =>
     leftovers().filter((leftover) => leftover.kind === 'server');
@@ -279,7 +282,7 @@ function IntegrationsOverview(
       ])
   );
   const catalogEntries = createMemo(() =>
-    props.agentToolsAvailable
+    props.agentToolsAvailable && !NO_OWN_CONNECTIONS
       ? catalog.entries().filter(
           (entry) =>
             !alreadyHave().has(entry.slug) &&
@@ -312,7 +315,7 @@ function IntegrationsOverview(
           onEscape={() => search('')}
           class="min-w-0 flex-1"
         />
-        <Show when={props.agentToolsAvailable}>
+        <Show when={props.agentToolsAvailable && !NO_OWN_CONNECTIONS}>
           <Button
             variant="secondary"
             size="md"
@@ -341,7 +344,7 @@ function IntegrationsOverview(
         <For each={available()}>
           {(item) => <IntegrationItemRow item={item} />}
         </For>
-        <Show when={props.agentToolsAvailable}>
+        <Show when={props.agentToolsAvailable && !NO_OWN_CONNECTIONS}>
           <CatalogRows catalog={catalog} entries={catalogEntries} />
         </Show>
       </IntegrationsTable>
