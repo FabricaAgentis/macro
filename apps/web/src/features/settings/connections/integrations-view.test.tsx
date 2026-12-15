@@ -26,6 +26,12 @@ const mocks = vi.hoisted(() => ({
   importChannels: vi.fn(),
   failure: vi.fn(),
   granolaConnected: false,
+  noOwnConnections: false,
+}));
+vi.mock('@app/lib/no-own-connections', () => ({
+  get NO_OWN_CONNECTIONS() {
+    return mocks.noOwnConnections;
+  },
 }));
 const [state, setState] = createSignal<ImportState>({ runs: [], entities: [] });
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'me' }));
@@ -212,6 +218,7 @@ beforeEach(() => {
   mocks.connectors = [];
   mocks.readConnectors.mockResolvedValue([]);
   mocks.granolaConnected = false;
+  mocks.noOwnConnections = false;
   setState({ runs: [], entities: [] });
 });
 afterEach(cleanup);
@@ -577,5 +584,40 @@ describe('unified Integrations page', () => {
       screen.getByRole('button', { name: 'Back to integrations' })
     );
     expect(screen.getByText('Integration catalog')).toBeTruthy();
+  });
+});
+
+describe('P-19: Socius makes no connections of its own', () => {
+  function renderView() {
+    render(() => (
+      <IntegrationsView
+        onOpenEmailSettings={() => {}}
+        onOpenMacroMcp={() => {}}
+        onOpenLocalAgents={() => {}}
+      />
+    ));
+  }
+
+  it('shows GitHub, Granola, Slack, the catalog and Add custom when the setting is off', () => {
+    mocks.connectors = [CUSTOM_SERVER];
+    renderView();
+    expect(screen.getByText('GitHub')).toBeTruthy();
+    expect(screen.getByText('Granola')).toBeTruthy();
+    expect(screen.getByText('Slack')).toBeTruthy();
+    expect(screen.getByText('Integration catalog')).toBeTruthy();
+    expect(screen.getByText('Add custom')).toBeTruthy();
+    expect(screen.getByText('Team tools')).toBeTruthy();
+  });
+
+  it('hides all of them when the setting is on', () => {
+    mocks.noOwnConnections = true;
+    mocks.connectors = [CUSTOM_SERVER];
+    renderView();
+    expect(screen.queryByText('GitHub')).toBeNull();
+    expect(screen.queryByText('Granola')).toBeNull();
+    expect(screen.queryByText('Slack')).toBeNull();
+    expect(screen.queryByText('Integration catalog')).toBeNull();
+    expect(screen.queryByText('Add custom')).toBeNull();
+    expect(screen.queryByText('Team tools')).toBeNull();
   });
 });

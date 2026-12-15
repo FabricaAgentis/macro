@@ -48,6 +48,7 @@ import {
   type ReviewsScope,
   type ReviewsStatusTabId,
 } from '../reviews-types';
+import { NO_OWN_CONNECTIONS } from '@app/lib/no-own-connections';
 import { RepositoriesPromotion } from './RepositoriesPromotion';
 import { ReviewsStatusTabs } from './ReviewsStatusTabs';
 
@@ -393,7 +394,9 @@ export function ReviewsSidebar(props: {
           activeLabels={props.activeLabels}
           onActiveLabelsChange={props.onActiveLabelsChange}
         />
-        <RepositoriesPromotion class="mt-auto" />
+        <Show when={!NO_OWN_CONNECTIONS}>
+          <RepositoriesPromotion class="mt-auto" />
+        </Show>
       </ViewSidebar.Content>
     </ViewSidebar.Root>
   );
