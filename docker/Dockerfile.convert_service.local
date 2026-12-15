@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Fork addition: the conversion service (Word to PDF) as its own container on a
+# local stack, from a binary built on the host (`cargo build --bin
+# convert_service`, ubuntu 24.04, same as this image).
+#
+# Build context: a folder holding the binary as `convert_service`:
+#   docker build -f docker/Dockerfile.convert_service.local -t macro-convert-service:local <folder>
+#
+# The LibreOffice assets are the ones docker/Dockerfile.convert_service.dev
+# downloads.
+FROM debian:trixie-slim AS lok
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl tar ca-certificates \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN curl --fail --show-error -L -O https://github.com/CollaboraOnline/online/releases/download/for-code-assets/core-co-25.04-assets.tar.gz \
+    && tar -xf core-co-25.04-assets.tar.gz
+
+FROM ubuntu:noble
+WORKDIR /app
+
+RUN echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice \
+    libreofficekit-dev \
+    ca-certificates \
+    dumb-init \
+    libkrb5-3 \
+    ttf-mscorefonts-installer \
+    wget xfonts-utils \
+    cabextract \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+RUN fc-cache -f -v
+
+COPY --from=lok /instdir /app/lok/instdir
+COPY --from=lok /include /app/lok/include
+COPY --chmod=755 convert_service /app/svc
+
+ENV PORT=8080
+ENV LOK_PATH=/app/lok/instdir/program
+ENV LD_LIBRARY_PATH=/app/lok/instdir/program
+EXPOSE 8080
+ENTRYPOINT ["dumb-init", "./svc"]

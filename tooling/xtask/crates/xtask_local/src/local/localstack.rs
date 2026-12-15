@@ -45,7 +45,23 @@ async fn provision_async(url: &str) -> Result<()> {
     k?;
 
     // Dependent: wire doc-storage ObjectCreated -> document-upload-finalizer-queue.
-    wire_upload_finalizer(&sqs, &s3).await?;
+    wire_bucket_to_queue(
+        &sqs,
+        &s3,
+        resources::DOC_STORAGE_BUCKET,
+        resources::UPLOAD_FINALIZER_QUEUE,
+        "document-upload-finalizer",
+    )
+    .await?;
+    // Fork addition: a Word file reaches the unzip worker the same way.
+    wire_bucket_to_queue(
+        &sqs,
+        &s3,
+        resources::DOCX_UPLOAD_BUCKET,
+        resources::DOCX_UPLOAD_QUEUE,
+        "docx-unzip",
+    )
+    .await?;
     Ok(())
 }
 
@@ -273,12 +289,18 @@ async fn create_tables(ddb: &aws_sdk_dynamodb::Client) -> Result<()> {
     Ok(())
 }
 
-/// Configure doc-storage S3 ObjectCreated events to publish to the upload
-/// finalizer SQS queue (mirrors `tooling/just/local_stack.just`).
-async fn wire_upload_finalizer(sqs: &aws_sdk_sqs::Client, s3: &aws_sdk_s3::Client) -> Result<()> {
-    let queue_url = resources::queue_url(resources::UPLOAD_FINALIZER_QUEUE);
-    let queue_arn = resources::queue_arn(resources::UPLOAD_FINALIZER_QUEUE);
-    let source_arn = format!("arn:aws:s3:::{}", resources::DOC_STORAGE_BUCKET);
+/// Configure a bucket's S3 ObjectCreated events to publish to a queue
+/// (mirrors `tooling/just/local_stack.just`).
+async fn wire_bucket_to_queue(
+    sqs: &aws_sdk_sqs::Client,
+    s3: &aws_sdk_s3::Client,
+    bucket: &str,
+    queue: &str,
+    id: &str,
+) -> Result<()> {
+    let queue_url = resources::queue_url(queue);
+    let queue_arn = resources::queue_arn(queue);
+    let source_arn = format!("arn:aws:s3:::{bucket}");
 
     let policy = serde_json::json!({
         "Version": "2012-10-17",
@@ -297,12 +319,12 @@ async fn wire_upload_finalizer(sqs: &aws_sdk_sqs::Client, s3: &aws_sdk_s3::Clien
         .attributes(aws_sdk_sqs::types::QueueAttributeName::Policy, policy)
         .send()
         .await
-        .context("setting upload-finalizer queue policy")?;
+        .with_context(|| format!("setting {queue} queue policy"))?;
 
     let config = s3_types::NotificationConfiguration::builder()
         .queue_configurations(
             s3_types::QueueConfiguration::builder()
-                .id("document-upload-finalizer")
+                .id(id)
                 .queue_arn(&queue_arn)
                 .events(s3_types::Event::from("s3:ObjectCreated:*"))
                 .build()
@@ -310,11 +332,11 @@ async fn wire_upload_finalizer(sqs: &aws_sdk_sqs::Client, s3: &aws_sdk_s3::Clien
         )
         .build();
     s3.put_bucket_notification_configuration()
-        .bucket(resources::DOC_STORAGE_BUCKET)
+        .bucket(bucket)
         .notification_configuration(config)
         .send()
         .await
-        .context("configuring doc-storage notifications")?;
+        .with_context(|| format!("configuring {bucket} notifications"))?;
     Ok(())
 }
 

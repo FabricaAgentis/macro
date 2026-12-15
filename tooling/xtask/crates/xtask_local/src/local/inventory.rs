@@ -145,6 +145,30 @@ pub const RUST_SERVICES: &[RustService] = &[
         opt_in: false,
     },
     RustService {
+        // Fork addition: the Lambda unzipping an uploaded Word file, run as a
+        // queue worker (docker/docker-compose.yml, `LOCAL_DOCX_QUEUE_URL`).
+        compose_name: "docx_unzip_handler",
+        cargo_bin: "docx_unzip_handler",
+        package: "docx_unzip_handler",
+        host_port: None,
+        path_prefix: None,
+        is_websocket: false,
+        modes: &[Mode::Local],
+        opt_in: false,
+    },
+    RustService {
+        // Fork addition: the Lambda reading the text of a PDF, run as a queue
+        // worker (docker/docker-compose.yml, `LOCAL_EXTRACTION_QUEUE_URL`).
+        compose_name: "document_text_extractor",
+        cargo_bin: "document_text_extractor",
+        package: "document_text_extractor",
+        host_port: None,
+        path_prefix: None,
+        is_websocket: false,
+        modes: &[Mode::Local],
+        opt_in: false,
+    },
+    RustService {
         compose_name: "email_service",
         cargo_bin: "email_service",
         package: "email_service",

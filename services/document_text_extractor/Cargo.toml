@@ -12,6 +12,7 @@ macos = []
 [dependencies]
 anyhow = { workspace = true }
 aws-sdk-s3 = { workspace = true }
+aws-sdk-sqs = { workspace = true }
 macro_aws_config = { path = "../../crates/macro_aws_config", features = ["s3"] }
 aws_lambda_events = { workspace = true, features = [
   "eventbridge",

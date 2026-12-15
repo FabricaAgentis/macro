@@ -139,6 +139,70 @@ services:
       start_period: 10s
 
   # ============================================================================
+  # docx_unzip_handler (local worker, fork addition)
+  # LocalStack docx-upload ObjectCreated -> SQS consumer. Production uses the
+  # docx_unzip_handler Lambda. It unzips an uploaded Word file and queues its
+  # conversion to PDF (convert_service), whose text search then reads.
+  # ============================================================================
+  docx_unzip_handler:
+    <<: [*common-env, *rust-services-image]
+    command: ["/app/out/docx_unzip_handler"]
+    environment:
+      LOCAL_AWS_URL: ${LOCAL_AWS_URL:-http://localstack:4566}
+      LOCAL_DOCX_QUEUE_URL: ${LOCAL_DOCX_QUEUE_URL:-http://localstack:4566/000000000000/docx-upload-queue}
+      # Named in the configuration but only called for a job result, which a
+      # local stack has no websocket Lambda to receive.
+      WEB_SOCKET_RESPONSE_LAMBDA: local-unused
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - databases
+      - services
+
+  # ============================================================================
+  # document_text_extractor (local worker, fork addition)
+  # Reads the text of a PDF (and of the PDF a Word file was converted to) into
+  # the document text agents read. Production uses a Lambda.
+  # ============================================================================
+  document_text_extractor:
+    <<: [*common-env, *rust-services-image]
+    command: ["/app/out/document_text_extractor"]
+    environment:
+      LOCAL_AWS_URL: ${LOCAL_AWS_URL:-http://localstack:4566}
+      LOCAL_EXTRACTION_QUEUE_URL: ${LOCAL_EXTRACTION_QUEUE_URL:-http://localstack:4566/000000000000/document-text-extractor-lambda-queue}
+    volumes:
+      - ./services/document_text_extractor/pdfium-lib:/app/pdfium-lib:ro
+    depends_on:
+      - postgres
+    networks:
+      - databases
+      - services
+
+  # ============================================================================
+  # convert_service (fork addition, opt-in profile: convert)
+  # Word to PDF with LibreOffice, fed by docx_unzip_handler through the convert
+  # queue. The PDF it writes is the text search and agents read. Its own image
+  # (docker/Dockerfile.convert_service.local, from a host-built binary); its
+  # queue worker retries a failing message until the queue's redrive policy
+  # sets it aside in convert-service-dlq.
+  # ============================================================================
+  convert_service:
+    <<: *common-env
+    profiles:
+      - convert
+    image: macro-convert-service:local
+    environment:
+      LOCAL_AWS_URL: ${LOCAL_AWS_URL:-http://localstack:4566}
+      LOK_PATH: /app/lok/instdir/program
+      WEB_SOCKET_RESPONSE_LAMBDA: local-unused
+    depends_on:
+      - postgres
+    networks:
+      - databases
+      - services
+
+  # ============================================================================
   # slack_import_worker (portless, opt-in profile: slack-import)
   # Build separately; never part of the default or run-dev bundle.
   # ============================================================================

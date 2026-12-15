@@ -27,6 +27,7 @@ redis = { workspace = true, features = [
 ] }
 s3_client = { path = "../../crates/s3_client" }
 serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 sqs_client = { path = "../../crates/sqs_client" }

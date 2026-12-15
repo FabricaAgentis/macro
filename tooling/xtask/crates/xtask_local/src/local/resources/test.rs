@@ -91,6 +91,8 @@ fn slack_import_queues_match_deployment_and_have_redrive() {
                     macro_queues::EmailCrmPopulationQueue::LOCAL,
                     macro_queues::LinkManagerQueue::LOCAL,
                     macro_queues::LinkMaintenanceQueue::LOCAL,
+                    macro_queues::ConvertQueue::LOCAL,
+                    CONVERT_DLQ,
                 ]
                 .contains(&queue.name)
             })
@@ -136,4 +138,36 @@ fn link_manager_queues_keep_the_deployed_visibility_timeout() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn the_convert_queue_sets_a_failing_conversion_aside() {
+    use aws_sdk_sqs::types::QueueAttributeName;
+
+    let main = QUEUES
+        .iter()
+        .find(|queue| queue.name == macro_queues::ConvertQueue::LOCAL)
+        .unwrap();
+    let redrive: serde_json::Value =
+        serde_json::from_str(&main.attributes()[&QueueAttributeName::RedrivePolicy]).unwrap();
+
+    assert_eq!(
+        redrive,
+        serde_json::json!({
+            "deadLetterTargetArn": queue_arn(CONVERT_DLQ),
+            "maxReceiveCount": 5,
+        })
+    );
+    assert!(QUEUES.iter().any(|queue| queue.name == CONVERT_DLQ));
+}
+
+#[test]
+fn a_word_upload_reaches_its_own_queue() {
+    let queue = QUEUES
+        .iter()
+        .find(|queue| queue.name == DOCX_UPLOAD_QUEUE)
+        .unwrap();
+
+    assert_eq!(queue.bindings[0].0, "LOCAL_DOCX_QUEUE_URL");
+    assert!(BUCKETS.iter().any(|bucket| bucket.name == DOCX_UPLOAD_BUCKET));
 }

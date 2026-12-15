@@ -1,4 +1,5 @@
 mod handler;
+mod local;
 mod model;
 mod service;
 use handler::handler;
@@ -7,7 +8,7 @@ use lambda_runtime::{
     tracing::{self},
 };
 use macro_entrypoint::MacroEntrypoint;
-use macro_env_var::env_var;
+use macro_env_var::{env_var, maybe_env_vars};
 use model::IncomingEvent;
 use pdfium_render::prelude::*;
 use sqlx::postgres::PgPoolOptions;
@@ -17,6 +18,10 @@ env_var! {
     struct Config {
         DatabaseUrl
     }
+}
+
+maybe_env_vars! {
+    struct LocalExtractionQueueUrl;
 }
 
 #[tokio::main]
@@ -66,6 +71,11 @@ async fn main() -> Result<(), Error> {
     let shared_db = Arc::new(db);
     let shared_s3_client = Arc::new(s3_client);
     let shared_pdfium = Rc::new(pdfium);
+
+    // Fork addition: a local stack has no Lambda, so the queue is polled here.
+    if let Some(queue_url) = LocalExtractionQueueUrl::new() {
+        return local::run_local_queue(shared_db, shared_s3_client, shared_pdfium, queue_url.to_string()).await;
+    }
 
     // Incoming Event can either be an s3 event or a sqs event
     // s3 event is triggered on document upload, sqs event is a manual trigger

@@ -25,7 +25,7 @@ pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow
         .unwrap_or_else(default_queue_url);
     let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
 
-    let search_relay = SearchRelay::from_env()?;
+    let search_relay = SearchRelay::from_env().await?;
 
     poll_forever(context, search_relay, sqs_client, queue_url).await
 }
@@ -116,13 +116,14 @@ async fn handle_message(
 
     for event in events {
         let key = event.key.clone();
+        let bucket = event.bucket.clone();
         context
             .handle_object_created(event)
             .await
             .with_context(|| format!("failed to finalize upload for s3 key {key}"))?;
         if let Some(search_relay) = search_relay {
             search_relay
-                .relay(&key)
+                .relay(&bucket, &key)
                 .await
                 .with_context(|| format!("failed to send s3 key {key} to search"))?;
         }

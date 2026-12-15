@@ -5,6 +5,7 @@
 mod config;
 mod context;
 mod handler;
+mod local;
 mod models;
 mod service;
 use std::sync::Arc;
@@ -70,6 +71,11 @@ async fn main() -> Result<(), Error> {
         sqs_client: Arc::new(sqs_client),
         config,
     };
+
+    // Fork addition: a local stack has no Lambda, so the queue is polled here.
+    if let Some(queue_url) = local::queue_url() {
+        return local::run_local_queue(context, queue_url).await;
+    }
 
     let func = service_fn(move |event: LambdaEvent<S3Event>| {
         let context = context.clone();

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn local_binaries_are_unique_and_complete() {
     let bins = local_binaries();
-    assert_eq!(bins.len(), 21, "{bins:?}");
+    assert_eq!(bins.len(), 23, "{bins:?}");
     assert!(bins.contains(&"gmail_emulator"));
     assert!(bins.contains(&"outlook_emulator"));
     assert!(bins.contains(&"model_emulator"));
@@ -14,6 +14,8 @@ fn local_binaries_are_unique_and_complete() {
     assert!(bins.contains(&"seed_cli"));
     assert!(bins.contains(&"document_upload_finalizer_local_worker"));
     assert!(bins.contains(&"search_processing_service"));
+    assert!(bins.contains(&"docx_unzip_handler"));
+    assert!(bins.contains(&"document_text_extractor"));
     assert!(!bins.contains(&"service"));
     assert!(bins.contains(&"agent_harness_service"));
     assert!(!bins.contains(&"mcp_service"));
@@ -37,6 +39,8 @@ fn nonobvious_crate_mappings() {
 fn workers_are_portless() {
     for name in [
         "document_upload_finalizer",
+        "docx_unzip_handler",
+        "document_text_extractor",
         "email_pubsub_workers",
         "slack_import_worker",
     ] {

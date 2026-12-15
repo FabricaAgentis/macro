@@ -22,9 +22,18 @@ pub const DOC_STORAGE_BUCKET: &str = "doc-storage";
 /// The bucket of email attachments: drafts' uploads and received files.
 pub const EMAIL_ATTACHMENTS_BUCKET: &str = "macro-email-attachments";
 
+/// Where a conversion that failed too often is set aside. Fork addition.
+pub const CONVERT_DLQ: &str = "convert-service-dlq";
+
 /// The queue doc-storage ObjectCreated events publish to — referenced by the
 /// upload-finalizer wiring, so it is named.
 pub const UPLOAD_FINALIZER_QUEUE: &str = macro_queues::DocumentUploadFinalizerQueue::LOCAL;
+
+/// The bucket a Word file waits in until it is unzipped.
+pub const DOCX_UPLOAD_BUCKET: &str = "docx-upload";
+/// The queue docx-upload ObjectCreated events publish to. Fork addition: a
+/// local stack has no Lambda, so `docx_unzip_handler` polls this queue.
+pub const DOCX_UPLOAD_QUEUE: &str = "docx-upload-queue";
 
 // DynamoDB table names: referenced both by their bespoke create-table schema in
 // `localstack` and by the env binding below, so they are named.
@@ -115,6 +124,25 @@ impl Queue {
                     .to_string(),
                 ),
             ]
+            .into(),
+            // Fork addition: a conversion takes LibreOffice a while, and one that
+            // fails five times is set aside instead of retried for ever.
+            macro_queues::ConvertQueue::LOCAL => [
+                (QueueAttributeName::VisibilityTimeout, "300".to_string()),
+                (
+                    QueueAttributeName::RedrivePolicy,
+                    serde_json::json!({
+                        "deadLetterTargetArn": queue_arn(CONVERT_DLQ),
+                        "maxReceiveCount": 5,
+                    })
+                    .to_string(),
+                ),
+            ]
+            .into(),
+            CONVERT_DLQ => [(
+                QueueAttributeName::MessageRetentionPeriod,
+                (14 * 24 * 60 * 60).to_string(),
+            )]
             .into(),
             macro_queues::SlackImportDlq::LOCAL => [(
                 QueueAttributeName::MessageRetentionPeriod,
@@ -218,6 +246,10 @@ pub const QUEUES: &[Queue] = &[
         bindings: &[("CONVERT_QUEUE", Name)],
     },
     Queue {
+        name: CONVERT_DLQ,
+        bindings: &[("CONVERT_DLQ_URL", Url)],
+    },
+    Queue {
         name: macro_queues::DocumentDeleteQueue::LOCAL,
         bindings: &[("DOCUMENT_DELETE_QUEUE", Name)],
     },
@@ -226,8 +258,18 @@ pub const QUEUES: &[Queue] = &[
         bindings: &[("DOCUMENT_UPLOAD_FINALIZER_QUEUE_URL", Url)],
     },
     Queue {
+        name: DOCX_UPLOAD_QUEUE,
+        bindings: &[("LOCAL_DOCX_QUEUE_URL", Url)],
+    },
+    Queue {
         name: macro_queues::DocumentTextExtractorQueue::LOCAL,
-        bindings: &[("DOCUMENT_TEXT_EXTRACTOR_QUEUE", Name)],
+        // The two URL bindings are fork additions: the extractor polls the
+        // queue, and the upload finalizer fills it as a PDF arrives.
+        bindings: &[
+            ("DOCUMENT_TEXT_EXTRACTOR_QUEUE", Name),
+            ("LOCAL_EXTRACTION_QUEUE_URL", Url),
+            ("DOCUMENT_TEXT_EXTRACTOR_QUEUE_URL", Url),
+        ],
     },
     Queue {
         name: macro_queues::EmailScheduledQueue::LOCAL,
@@ -326,7 +368,7 @@ pub const BUCKETS: &[Bucket] = &[
         env_key: "DOCUMENT_STORAGE_BUCKET",
     },
     Bucket {
-        name: "docx-upload",
+        name: DOCX_UPLOAD_BUCKET,
         env_key: "DOCX_DOCUMENT_UPLOAD_BUCKET",
     },
     Bucket {
