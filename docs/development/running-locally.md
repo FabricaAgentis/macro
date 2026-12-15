@@ -185,6 +185,21 @@ translate that public endpoint back to LocalStack internally. If a download or
 upload still attempts HTTP localhost, rebuild the services, reload the generated
 environment and proxy, and hard-refresh the browser to discard cached URLs.
 
+`MACRO_S3_ENDPOINT_URL`, together with `MACRO_S3_REGION`,
+`MACRO_S3_ACCESS_KEY_ID`, and `MACRO_S3_SECRET_ACCESS_KEY`, points only the S3
+client at another S3-compatible endpoint. SQS, DynamoDB, and KMS stay on
+`LOCAL_AWS_URL`. Presigned URLs are not rewritten onto the local proxy while
+that endpoint is set. `MACRO_S3_FORCE_PATH_STYLE` is optional (`1`/`true` or
+`0`/`false`; unset uses path-style). Bucket names stay the existing variables
+(`DOCUMENT_STORAGE_BUCKET`, `STATIC_STORAGE_BUCKET`, `ATTACHMENT_BUCKET`,
+`DOCX_DOCUMENT_UPLOAD_BUCKET`, `UPLOAD_STAGING_BUCKET`,
+`CALL_RECORDING_BUCKET_NAME`, `AGENT_SESSION_CHANGES_BUCKET`,
+`GITHUB_PULL_REQUEST_PATCH_BUCKET`). An endpoint that cannot send bucket
+notifications needs `MACRO_S3_EVENT_POLLER=1` and `REDIS_URI`: the local upload
+finalizer then publishes synthetic object-created messages for the document
+bucket and, when configured, the static-file bucket. Unset these variables to
+use LocalStack for S3 again.
+
 Static-file permalinks also use the
 machine's HTTPS proxy hostname at `/static-file`. This applies to headless
 stacks too, so a remote browser can load images even when the local frontend

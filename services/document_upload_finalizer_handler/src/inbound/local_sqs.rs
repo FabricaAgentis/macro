@@ -18,12 +18,18 @@ maybe_env_vars! {
     struct LocalAwsUrl;
 }
 
+/// Queue URL the local worker receives from, and the external-S3 poller publishes to.
+pub(crate) fn document_upload_finalizer_queue_url() -> String {
+    DocumentUploadFinalizerQueueUrl::new()
+        .map(|queue_url| queue_url.to_string())
+        .unwrap_or_else(default_queue_url)
+}
+
 /// Run the LocalStack SQS polling adapter.
 pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow::Error> {
-    let queue_url = DocumentUploadFinalizerQueueUrl::new()
-        .map(|queue_url| queue_url.to_string())
-        .unwrap_or_else(default_queue_url);
+    let queue_url = document_upload_finalizer_queue_url();
     let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
+    crate::inbound::s3_event_poller::start_if_enabled(sqs_client.clone()).await?;
 
     let search_relay = SearchRelay::from_env()?;
 

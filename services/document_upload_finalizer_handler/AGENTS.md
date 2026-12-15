@@ -15,9 +15,12 @@ initializes markdown content.
   core) and its tests.
 - `src/ports.rs`: inbound ports the use case depends on (`DocumentUploadMetadataPort`,
   `DocumentObjectReader`).
-- `src/inbound/`: `eventbridge.rs` (prod), `local_sqs.rs` (local), `s3_notification.rs`.
+- `src/inbound/`: `eventbridge.rs` (prod), `local_sqs.rs` (local), `s3_notification.rs`,
+  `s3_event_poller.rs` (external S3, only when `MACRO_S3_EVENT_POLLER` is set).
 - `src/outbound.rs` + `src/outbound/tests.rs`: concrete adapters (S3, document ports).
-- `src/bin/local_worker.rs`: standalone binary for local SQS polling.
+- `src/bin/local_worker.rs`: standalone binary for local SQS polling. When
+  `MACRO_S3_EVENT_POLLER` is `1` and `MACRO_S3_ENDPOINT_URL` is set, it also
+  lists objects and publishes synthetic object-created messages.
 
 ## Scope
 
@@ -44,6 +47,13 @@ initializes markdown content.
 ## Checks
 
 - `cargo test -p document_upload_finalizer_handler` (`SQLX_OFFLINE` unset).
+
+## Gotchas
+
+- `MACRO_S3_EVENT_POLLER` refuses to start unless `MACRO_S3_ENDPOINT_URL` is
+  set, so a LocalStack bucket notification and the poller cannot both publish.
+  The first listing of a bucket records Redis markers and does not publish
+  objects that predate the process.
 
 ## Related
 

@@ -7345,6 +7345,7 @@ dependencies = [
  "macro_uuid",
  "model",
  "model_owner",
+ "redis",
  "s3_key",
  "serde",
  "serde_json",
