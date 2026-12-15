@@ -376,6 +376,28 @@ export function buildTaskProjectDefaultProperty(): Property {
 }
 
 /**
+ * Placeholder for a task's Assignees, which only exists once someone is assigned.
+ * Setting a value upserts the real row, as for the Project placeholder.
+ */
+export function buildTaskAssigneesDefaultProperty(): Property {
+  return soupPropertyToProperty({
+    id: `pending:${SYSTEM_PROPERTY_IDS.ASSIGNEES}`,
+    definition: {
+      id: SYSTEM_PROPERTY_IDS.ASSIGNEES,
+      display_name: 'Assignees',
+      data_type: 'ENTITY',
+      is_metadata: false,
+      is_multi_select: true,
+      is_system: true,
+      owner: { scope: 'system' },
+      specific_entity_type: 'USER',
+      created_at: EPOCH_ZERO.toISOString(),
+      updated_at: EPOCH_ZERO.toISOString(),
+    },
+  });
+}
+
+/**
  * Placeholder for a task's or project's Start Date, which only exists once
  * someone sets one. Lets its pill, its picker and the details row show and
  * set it; setting a value upserts the real row.

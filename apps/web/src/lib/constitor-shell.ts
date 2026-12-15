@@ -178,12 +178,11 @@ export const constitorLanguage: ShellLanguage | undefined = readShellLanguage();
 
 /**
  * P-14 (constituo issue 2179, T-1755): the task bar of Constitor. The bar tells the shell which task is
- * open, then "Start in Battalion", "Start in Cursor", "Start in Claude Code" and "Start in OpenCode" ask
- * the shell to start that task. Each message stays inside the frame.
+ * open, then "Start in Cursor", "Start in Claude Code" and "Start in OpenCode" ask
+ * the shell to start that task. "Start in Battalion" is not a shell message (P-24): it assigns the task in Socius. Each message stays inside the frame.
  */
 type ShellTaskMessage =
   | 'constitor:task-context'
-  | 'constitor:start-in-battalion'
   | 'constitor:start-in-cursor'
   | 'constitor:start-in-claude-code'
   | 'constitor:start-in-opencode';
@@ -196,10 +195,6 @@ function postShellTask(type: ShellTaskMessage, taskId: string, name: string) {
 /** The open task, so the shell can enable its own start buttons before a click on the bar. */
 export function reportTaskContext(taskId: string, name: string) {
   postShellTask('constitor:task-context', taskId, name);
-}
-
-export function startInBattalion(taskId: string, name: string) {
-  postShellTask('constitor:start-in-battalion', taskId, name);
 }
 
 export function startInCursor(taskId: string, name: string) {
