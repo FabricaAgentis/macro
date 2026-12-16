@@ -40,7 +40,7 @@ describe('task messages to the Constitor shell', () => {
     vi.resetModules();
   });
 
-  it('posts the task, then Cursor, Claude Code, OpenCode and Battalion, to the shell origin', async () => {
+  it('posts the task, then Cursor, Claude Code and OpenCode, to the shell origin', async () => {
     const posts: Post[] = [];
     installWindow(posts, true);
     const shell = await loadShell();
@@ -50,7 +50,6 @@ describe('task messages to the Constitor shell', () => {
     shell.startInCursor(taskId, 'Fix the bar');
     shell.startInClaudeCode(taskId, 'Fix the bar');
     shell.startInOpenCode(taskId, 'Fix the bar');
-    shell.startInBattalion(taskId, 'Fix the bar');
 
     const tasks = posts.filter(
       (post) =>
@@ -76,11 +75,6 @@ describe('task messages to the Constitor shell', () => {
       },
       {
         type: 'constitor:start-in-opencode',
-        taskId,
-        name: 'Fix the bar',
-      },
-      {
-        type: 'constitor:start-in-battalion',
         taskId,
         name: 'Fix the bar',
       },
@@ -133,7 +127,6 @@ describe('task messages to the Constitor shell', () => {
     shell.startInCursor('task', 'Name');
     shell.startInClaudeCode('task', 'Name');
     shell.startInOpenCode('task', 'Name');
-    shell.startInBattalion('task', 'Name');
     expect(
       posts.filter((post) => {
         const data = post.data as { type?: string } | null;

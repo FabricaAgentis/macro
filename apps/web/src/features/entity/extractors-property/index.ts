@@ -4,6 +4,7 @@ export {
   buildCompanyDefaultProperties,
   buildCrmRecordDefaultProperties,
   buildStartDateDefaultProperty,
+  buildTaskAssigneesDefaultProperty,
   buildTaskProjectDefaultProperty,
   soupPropertyToProperty,
 } from './property-helpers';
