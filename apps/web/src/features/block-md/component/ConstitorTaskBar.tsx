@@ -15,9 +15,7 @@ import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { ButtonGroup, Dropdown } from '@ui';
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { useMarkdownDocument } from '../context/markdown-document-context';
-import { useTagsQuery } from '@queries/properties/tags';
 import {
-  advisedColleague,
   assigneeRefsWith,
   assigneesPropertyOf,
   battalionColleagues,
@@ -70,28 +68,8 @@ export function ConstitorTaskBar() {
       'start-in-battalion-assign'
     );
   };
-  // Constitor, 16 December 2026: the morning board update labels a task 'agent: <handle>'. The labels on this task,
-  // as text, so the button can start the advised colleague in one click.
-  const tags = useTagsQuery();
-  const labelTexts = createMemo(() => {
-    const texts = new Map<string, string>();
-    for (const set of tags.data) {
-      for (const option of set.options) {
-        if (option.value.type === 'string') texts.set(option.id, option.value.value);
-      }
-    }
-    return properties().flatMap((property) =>
-      property.valueType === 'SELECT_STRING' && Array.isArray(property.value)
-        ? property.value.flatMap((id) => texts.get(String(id)) ?? [])
-        : []
-    );
-  });
-  const advised = createMemo(() => advisedColleague(colleagues(), labelTexts()));
-
-  // The advised colleague, or the only one: the button assigns. Otherwise the person picks from the menu.
+  // One colleague: the button assigns. Several: the person picks from the menu.
   const startInBattalion = () => {
-    const pick = advised();
-    if (pick) return assignTo(pick.id);
     const [only, ...others] = colleagues();
     if (only && others.length === 0) assignTo(only.id);
     else setOpen(true);
@@ -119,11 +97,7 @@ export function ConstitorTaskBar() {
           }
           onClick={startInBattalion}
         >
-          <span class="max-w-56 truncate">
-            {advised()
-              ? `Start in Battalion with ${advised()!.name}`
-              : 'Start in Battalion'}
-          </span>
+          <span class="max-w-36 truncate">Start in Battalion</span>
         </ButtonGroup.Button>
         <ButtonGroup.Divider />
         <Dropdown.Trigger
