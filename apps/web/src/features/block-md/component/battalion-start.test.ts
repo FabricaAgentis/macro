@@ -2,6 +2,7 @@ import { SYSTEM_PROPERTY_IDS } from '@property/constants';
 import type { Property } from '@property/types';
 import { expect, it } from 'vitest';
 import {
+  advisedColleague,
   assigneeRefsWith,
   assigneesPropertyOf,
   battalionColleagues,
@@ -53,4 +54,12 @@ it('leaves out the internal agents and lists each colleague once', () => {
       user('bot|6', '@fundamentum'),
     ]).map((agent) => agent.id)
   ).toEqual(['bot|1', 'bot|6']);
+});
+
+it('finds the advised colleague from the agent label on the task', () => {
+  const colleagues = [user('bot|1', '@curator'), user('bot|6', '@fundamentum')];
+  expect(advisedColleague(colleagues, ['urgent', 'agent: fundamentum'])?.id).toBe('bot|6');
+  expect(advisedColleague(colleagues, ['Agent: Curator'])?.id).toBe('bot|1');
+  expect(advisedColleague(colleagues, ['agent: nobody', 'other'])).toBeUndefined();
+  expect(advisedColleague(colleagues, [])).toBeUndefined();
 });
