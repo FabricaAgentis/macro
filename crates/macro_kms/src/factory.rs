@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use aws_sdk_kms::Client;
 
-use crate::config::{resolve_transit_key_name, OpenBaoTransitConfig, TransitKeyName};
+use crate::config::{resolve_transit_key_name, OpenBaoTransitConfig};
 use crate::direct::OpenBaoKmsCiphertexts;
 use crate::envelope::OpenBaoEnvelopeKms;
 use crate::provider::{macro_kms_provider_from_env, ConfigError, MacroKmsProvider};
