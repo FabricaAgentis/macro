@@ -1,0 +1,22 @@
+[package]
+edition = "2024"
+name = "macro_kms"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+async-trait = { workspace = true }
+aws-sdk-kms = { workspace = true }
+base64 = { workspace = true }
+cursor_api_key = { path = "../cursor_api_key" }
+macro_env_var = { path = "../macro_env_var" }
+reqwest = { workspace = true, features = ["json", "rustls-tls"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+zeroize = { workspace = true, features = ["zeroize_derive"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread"] }

@@ -28,6 +28,20 @@ impl EnvelopeCipher {
             keys: Box::new(KmsDataKeys { client, key_id }),
         })
     }
+
+    /// Create a cipher from a resolved Macro KMS backend.
+    pub fn from_backend(
+        backend: macro_kms::EnvelopeBackend,
+    ) -> Result<Self, ConnectionError> {
+        match backend {
+            macro_kms::EnvelopeBackend::Aws { client, key_id } => {
+                Self::new(client, key_id)
+            }
+            macro_kms::EnvelopeBackend::OpenBao(openbao) => Ok(Self {
+                keys: Box::new(OpenBaoDataKeys { kms: openbao }),
+            }),
+        }
+    }
 }
 fn context(owner: &str) -> HashMap<String, String> {
     HashMap::from([
@@ -134,6 +148,42 @@ trait DataKeys: Send + Sync {
 struct KmsDataKeys {
     client: aws_sdk_kms::Client,
     key_id: String,
+}
+
+struct OpenBaoDataKeys {
+    kms: macro_kms::OpenBaoEnvelopeKms,
+}
+
+#[async_trait]
+impl DataKeys for OpenBaoDataKeys {
+    async fn generate(&self, context: HashMap<String, String>) -> Result<DataKey, ConnectionError> {
+        let key = self
+            .kms
+            .generate_data_key(context)
+            .await
+            .map_err(|error| match error {
+                macro_kms::EnvelopeKmsError::Unavailable => ConnectionError::Encryption,
+                macro_kms::EnvelopeKmsError::LegacyProviderMismatch
+                | macro_kms::EnvelopeKmsError::Refused => ConnectionError::Encryption,
+            })?;
+        Ok(DataKey {
+            plaintext: key.plaintext,
+            encrypted: key.encrypted,
+            key_id: key.kms_key_id,
+        })
+    }
+
+    async fn decrypt(
+        &self,
+        key_id: &str,
+        ciphertext: &[u8],
+        context: HashMap<String, String>,
+    ) -> Result<Zeroizing<Vec<u8>>, ConnectionError> {
+        self.kms
+            .decrypt_data_key(key_id, ciphertext, context)
+            .await
+            .map_err(|_| ConnectionError::Encryption)
+    }
 }
 #[async_trait]
 impl DataKeys for KmsDataKeys {

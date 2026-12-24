@@ -105,6 +105,7 @@ use crate::{
     config::{Config, Environment},
     microsoft_token_cipher::{
         EnvelopeMicrosoftTokenCipher, KmsDataKeyProvider, MicrosoftTokenCipher,
+        OpenBaoDataKeyProvider,
     },
     outbound::team_owned_entity_cleanup::{
         TeamOwnedEntityCleanupAdapter, TeamOwnedEntityCleanupConfig,
@@ -142,22 +143,39 @@ async fn run_server() -> anyhow::Result<()> {
     let microsoft_credentials = config
         .microsoft_credentials()
         .context("invalid Microsoft OAuth configuration")?;
-    let microsoft_token_cipher = microsoft_credentials.as_ref().map(|credentials| {
-        Arc::new(EnvelopeMicrosoftTokenCipher::new(KmsDataKeyProvider::new(
-            aws_sdk_kms::Client::new(&aws_config),
-            credentials.token_kms_key_id.clone(),
-        ))) as Arc<dyn MicrosoftTokenCipher>
-    });
+    let microsoft_token_cipher = match microsoft_credentials.as_ref() {
+        Some(credentials) => {
+            let kms_client = aws_sdk_kms::Client::new(&aws_config);
+            let provider = macro_kms::microsoft_data_key_provider(
+                &kms_client,
+                &credentials.token_kms_key_id,
+            )
+            .context("invalid Microsoft token KMS configuration")?;
+            let cipher_provider = match provider {
+                macro_kms::MicrosoftDataKeyProvider::Aws { client, key_id } => {
+                    EnvelopeMicrosoftTokenCipher::new(KmsDataKeyProvider::new(client, key_id))
+                }
+                macro_kms::MicrosoftDataKeyProvider::OpenBao(openbao) => {
+                    EnvelopeMicrosoftTokenCipher::new(OpenBaoDataKeyProvider::new(openbao))
+                }
+            };
+            Some(Arc::new(cipher_provider) as Arc<dyn MicrosoftTokenCipher>)
+        }
+        None => None,
+    };
 
     // A separate KMS key from the Microsoft one by design: sharing it would
     // grant whatever decrypts Cursor keys access to the key protecting
     // everyone's mailbox credentials.
     // Agents' own API keys share it: they are read by the same agent harness
     // and protected by the same IAM grants.
-    let cursor_kms = cursor_api_key::cipher::AwsKmsCiphertexts::new(
-        aws_sdk_kms::Client::new(&aws_config),
+    let cursor_kms = macro_kms::direct_kms_encrypting(
+        &aws_sdk_kms::Client::new(&aws_config),
         config.cursor_api_key_kms_key_id()?,
-    );
+        "CURSOR_API_KEY_TRANSIT_KEY",
+        macro_kms::keys::CURSOR_API_KEY,
+    )
+    .context("invalid Cursor API key KMS configuration")?;
     let cursor_api_key_cipher = Arc::new(cursor_api_key::cipher::KmsCursorApiKeyCipher::new(
         cursor_kms.clone(),
     )) as Arc<dyn cursor_api_key::cipher::CursorApiKeyCipher>;
@@ -600,9 +618,15 @@ async fn run_server() -> anyhow::Result<()> {
     ));
 
     let codex_connection = if let Some(key_id) = config.codex_oauth_kms_key_id() {
-        let cipher = Arc::new(codex_connection::outbound::cipher::EnvelopeCipher::new(
-            aws_sdk_kms::Client::new(&aws_config),
+        let backend = macro_kms::envelope_data_keys(
+            &aws_sdk_kms::Client::new(&aws_config),
             key_id,
+            "CODEX_OAUTH_TRANSIT_KEY",
+            macro_kms::keys::CODEX_OAUTH,
+        )
+        .context("invalid Codex OAuth KMS configuration")?;
+        let cipher = Arc::new(codex_connection::outbound::cipher::EnvelopeCipher::from_backend(
+            backend,
         )?);
         let repository = Arc::new(
             codex_connection::outbound::postgres::PostgresRepository::new(db.clone(), cipher),

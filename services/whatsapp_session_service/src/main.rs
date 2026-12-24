@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use whatsapp_session_service::config::{Config, SessionKmsKey};
 use whatsapp_session_service::inbound::health;
 use whatsapp_session_service::replica::{self, ReplicaDeps, Timings};
-use whatsapp_store_pg::kms::AwsWhatsAppKms;
+use whatsapp_store_pg::kms::ConfiguredWhatsAppKms;
 use whatsmeow::{Dialer, WebSocketDialer};
 
 /// Test-only: point every client at a fake WhatsApp server.
@@ -49,10 +49,11 @@ async fn run() -> Result<(), rootcause::Report> {
             Some(url) => Arc::new(WebSocketDialer { url }),
             None => Arc::new(WebSocketDialer::default()),
         };
-    let kms = AwsWhatsAppKms::new(
+    let kms = ConfiguredWhatsAppKms::from_env(
         aws_sdk_kms::Client::new(&macro_aws_config::get_macro_aws_config().await),
         SessionKmsKey::for_environment(environment).to_owned(),
-    );
+    )
+    .map_err(rootcause::Report::from)?;
 
     let shutdown = CancellationToken::new();
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", PORT)).await?;

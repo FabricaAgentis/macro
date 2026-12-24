@@ -146,6 +146,7 @@ members = [
   "crates/loops_client",
   "crates/macro_authorization",
   "crates/macro_config",
+  "crates/macro_kms",
   "crates/macro_event_broker",
   "crates/macro_event_topics",
   "crates/macro_queues",

@@ -440,14 +440,13 @@ impl Config {
     /// Resolve the dedicated CMK, including Pulumi-injected process environment.
     pub(crate) fn codex_oauth_kms_key_id(&self) -> Option<String> {
         let process = CodexOauthKmsKeyId::new();
-        nonblank_value(self.codex_oauth_kms_key_id.value())
-            .or_else(|| {
-                process
-                    .as_ref()
-                    .and_then(CodexOauthKmsKeyId::value)
-                    .and_then(|value| nonblank_value(Some(value)))
-            })
-            .map(str::to_owned)
+        let configured = nonblank_value(self.codex_oauth_kms_key_id.value()).or_else(|| {
+            process
+                .as_ref()
+                .and_then(CodexOauthKmsKeyId::value)
+                .and_then(|value| nonblank_value(Some(value)))
+        });
+        resolve_codex_oauth_key_id(configured)
     }
 
     /// The key that signs and verifies account-link OAuth state.
@@ -505,6 +504,26 @@ impl Config {
     }
 }
 
+fn resolve_microsoft_token_key_id(
+    token_kms_key_id: Option<&str>,
+) -> anyhow::Result<String> {
+    use macro_kms::{keys, macro_kms_provider_from_env, provider::MacroKmsProvider};
+    use macro_kms::config::resolve_transit_key_name;
+    match macro_kms_provider_from_env().map_err(|error| anyhow::anyhow!("{error}"))? {
+        MacroKmsProvider::OpenBao => Ok(resolve_transit_key_name(
+            "MICROSOFT_TOKEN_TRANSIT_KEY",
+            keys::MICROSOFT_TOKEN,
+        )
+        .map_err(|error| anyhow::anyhow!("{error}"))?
+        .0),
+        MacroKmsProvider::Aws => nonblank_value(token_kms_key_id)
+            .map(str::to_owned)
+            .context(
+                "MICROSOFT_TOKEN_KMS_KEY_ID must be set to a nonblank value when Microsoft OAuth is enabled",
+            ),
+    }
+}
+
 fn resolve_microsoft_credentials(
     client_id: &MicrosoftClientId,
     client_secret: &MicrosoftClientSecret,
@@ -519,14 +538,12 @@ fn resolve_microsoft_credentials(
     match (client_id, client_secret, tenant_id) {
         (None, None, None) => Ok(None),
         (Some(client_id), Some(client_secret), Some(tenant_id)) => {
-            let token_kms_key_id = token_kms_key_id.context(
-                "MICROSOFT_TOKEN_KMS_KEY_ID must be set to a nonblank value when Microsoft OAuth is enabled",
-            )?;
+            let token_kms_key_id = resolve_microsoft_token_key_id(token_kms_key_id)?;
             Ok(Some(MicrosoftCredentials {
                 client_id: client_id.to_owned(),
                 client_secret: client_secret.to_owned(),
                 tenant_id: tenant_id.to_owned(),
-                token_kms_key_id: token_kms_key_id.to_owned(),
+                token_kms_key_id,
             }))
         }
         _ => anyhow::bail!(
@@ -600,10 +617,32 @@ fn resolve_cursor_api_key_kms_key_id(
     configured: &CursorApiKeyKmsKeyId,
     process_env: Option<&str>,
 ) -> anyhow::Result<String> {
+    use macro_kms::config::resolve_transit_key_name;
+    use macro_kms::{keys, macro_kms_provider_from_env, provider::MacroKmsProvider};
+    if macro_kms_provider_from_env().map_err(|error| anyhow::anyhow!("{error}"))?
+        == MacroKmsProvider::OpenBao
+    {
+        return Ok(
+            resolve_transit_key_name("CURSOR_API_KEY_TRANSIT_KEY", keys::CURSOR_API_KEY)
+                .map_err(|error| anyhow::anyhow!("{error}"))?
+                .0,
+        );
+    }
     nonblank_value(configured.value())
         .or_else(|| nonblank_value(process_env))
         .map(str::to_owned)
         .context("CURSOR_API_KEY_KMS_KEY_ID is required")
+}
+
+fn resolve_codex_oauth_key_id(configured: Option<&str>) -> Option<String> {
+    use macro_kms::config::resolve_transit_key_name;
+    use macro_kms::{keys, macro_kms_provider_from_env, provider::MacroKmsProvider};
+    if macro_kms_provider_from_env().ok() == Some(MacroKmsProvider::OpenBao) {
+        return resolve_transit_key_name("CODEX_OAUTH_TRANSIT_KEY", keys::CODEX_OAUTH)
+            .ok()
+            .map(|key| key.0);
+    }
+    configured.filter(|value| !value.trim().is_empty()).map(str::to_owned)
 }
 
 #[cfg(test)]

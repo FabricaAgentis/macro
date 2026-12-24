@@ -341,13 +341,27 @@ impl Config {
 
     /// Resolve the optional key from Doppler or the deployment-injected environment.
     pub fn codex_oauth_kms_key_id(&self) -> Option<String> {
-        self.codex_oauth_kms_key_id
+        let configured = self
+            .codex_oauth_kms_key_id
             .value()
             .map(str::to_owned)
             .or_else(|| {
                 CodexOauthKmsKeyId::new().and_then(|value| value.value().map(str::to_owned))
-            })
-            .filter(|value| !value.trim().is_empty())
+            });
+        let configured = configured
+            .as_deref()
+            .filter(|value| !value.trim().is_empty());
+        if macro_kms::macro_kms_provider_from_env().ok()
+            == Some(macro_kms::provider::MacroKmsProvider::OpenBao)
+        {
+            return macro_kms::config::resolve_transit_key_name(
+                "CODEX_OAUTH_TRANSIT_KEY",
+                macro_kms::keys::CODEX_OAUTH,
+            )
+            .ok()
+            .map(|key| key.0);
+        }
+        configured.map(str::to_owned)
     }
 
     /// How long a session's command worker waits for its next command before
