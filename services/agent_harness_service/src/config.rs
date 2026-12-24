@@ -340,6 +340,27 @@ impl Config {
     }
 
     /// Resolve the optional key from Doppler or the deployment-injected environment.
+    /// KMS key id for MCP OAuth direct encryption (AWS alias/ARN or OpenBao transit name).
+    pub fn mcp_oauth_kms_key_id_resolved(&self) -> anyhow::Result<String> {
+        if macro_kms::macro_kms_provider_from_env().ok()
+            == Some(macro_kms::provider::MacroKmsProvider::OpenBao)
+        {
+            return Ok(
+                macro_kms::config::resolve_transit_key_name(
+                    "MCP_OAUTH_TRANSIT_KEY",
+                    macro_kms::keys::MCP_OAUTH,
+                )
+                .map_err(|error| anyhow::anyhow!("{error}"))?
+                .0,
+            );
+        }
+        let key = self.mcp_oauth_kms_key_id.as_ref().trim();
+        if key.is_empty() {
+            anyhow::bail!("MCP_OAUTH_KMS_KEY_ID is required");
+        }
+        Ok(key.to_owned())
+    }
+
     pub fn codex_oauth_kms_key_id(&self) -> Option<String> {
         let configured = self
             .codex_oauth_kms_key_id

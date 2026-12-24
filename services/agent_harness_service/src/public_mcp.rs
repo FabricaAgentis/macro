@@ -240,7 +240,7 @@ async fn build_auth_proxy(
         db,
         macro_kms::direct_kms_encrypting_arc(
             &kms,
-            config.mcp_oauth_kms_key_id.as_ref().to_owned(),
+            config.mcp_oauth_kms_key_id_resolved()?,
             "MCP_OAUTH_TRANSIT_KEY",
             macro_kms::keys::MCP_OAUTH,
         )
