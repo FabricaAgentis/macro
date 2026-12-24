@@ -764,6 +764,7 @@ dependencies = [
  "macro_env",
  "macro_env_var",
  "macro_event_broker",
+ "macro_kms",
  "macro_middleware",
  "macro_queues",
  "macro_service_urls",
@@ -2418,6 +2419,7 @@ dependencies = [
  "macro_env",
  "macro_env_var",
  "macro_event_broker",
+ "macro_kms",
  "macro_middleware",
  "macro_queues",
  "macro_service_urls",
@@ -4935,6 +4937,7 @@ dependencies = [
  "chrono",
  "codex_cloud_agents",
  "macro_db_migrator",
+ "macro_kms",
  "macro_user_id",
  "rootcause",
  "serde",
@@ -13431,6 +13434,25 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "workspace-hack",
+]
+
+[[package]]
+name = "macro_kms"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "aws-sdk-kms",
+ "axum",
+ "base64 0.22.1",
+ "cursor_api_key",
+ "macro_env_var",
+ "reqwest 0.13.4",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -23753,6 +23775,7 @@ dependencies = [
  "futures",
  "hex",
  "macro_db_migrator",
+ "macro_kms",
  "postcard",
  "prost 0.14.3",
  "rand 0.9.4",

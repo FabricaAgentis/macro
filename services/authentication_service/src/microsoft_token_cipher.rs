@@ -147,7 +147,6 @@ impl KmsDataKeyProvider {
     }
 }
 
-#[async_trait::async_trait]
 /// OpenBao Transit envelope data-key provider.
 pub struct OpenBaoDataKeyProvider {
     kms: macro_kms::OpenBaoEnvelopeKms,

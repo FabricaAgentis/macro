@@ -1,5 +1,5 @@
 use crate::config::OpenBaoTransitConfig;
-use crate::direct::OpenBaoKmsCiphertexts;
+use crate::direct::{DirectKmsError, OpenBaoKmsCiphertexts};
 use crate::key_id::StoredKeyIdError;
 use crate::key_id::StoredKeyId;
 use crate::transit::TransitClient;
@@ -10,6 +10,13 @@ async fn legacy_arn_maps_to_permanent_class() {
         StoredKeyId::parse("arn:aws:kms:us-east-1:111122223333:key/x"),
         Err(StoredKeyIdError::LegacyAws)
     );
+}
+
+#[test]
+fn direct_kms_error_retryable_only_when_unavailable() {
+    assert!(DirectKmsError::Unavailable.is_retryable());
+    assert!(!DirectKmsError::Refused.is_retryable());
+    assert!(!DirectKmsError::LegacyProviderMismatch.is_retryable());
 }
 
 #[test]

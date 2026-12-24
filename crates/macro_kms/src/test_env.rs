@@ -5,7 +5,7 @@ use std::sync::MutexGuard;
 
 pub(crate) static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-pub(crate) struct EnvGuard(MutexGuard<'static, ()>);
+pub(crate) struct EnvGuard(#[allow(dead_code)] MutexGuard<'static, ()>);
 
 impl EnvGuard {
     pub(crate) fn new() -> Self {

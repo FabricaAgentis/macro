@@ -53,7 +53,7 @@ async fn run() -> Result<(), rootcause::Report> {
         aws_sdk_kms::Client::new(&macro_aws_config::get_macro_aws_config().await),
         SessionKmsKey::for_environment(environment).to_owned(),
     )
-    .map_err(rootcause::Report::from)?;
+    .map_err(|error| rootcause::Report::new(error).into_dynamic())?;
 
     let shutdown = CancellationToken::new();
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", PORT)).await?;

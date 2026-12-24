@@ -160,12 +160,6 @@ pub fn openbao_envelope(
     Ok(OpenBaoEnvelopeKms::new(client))
 }
 
-/// Shared envelope data-key handle used by multiple call sites.
-#[derive(Clone)]
-pub enum EnvelopeDataKeys {
-    OpenBao(OpenBaoEnvelopeKms),
-}
-
 pub fn envelope_data_keys(
     aws: &Client,
     aws_key_id: String,

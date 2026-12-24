@@ -165,6 +165,7 @@ pub struct OpenBaoWhatsAppKms {
 }
 
 impl OpenBaoWhatsAppKms {
+    /// Wraps an [`macro_kms::OpenBaoEnvelopeKms`] client.
     pub fn new(inner: macro_kms::OpenBaoEnvelopeKms) -> Self {
         Self { inner }
     }
@@ -204,11 +205,14 @@ impl WhatsAppKms for OpenBaoWhatsAppKms {
 
 /// AWS or OpenBao Transit, selected by [`macro_kms::macro_kms_provider_from_env`].
 pub enum ConfiguredWhatsAppKms {
+    /// AWS KMS backend.
     Aws(AwsWhatsAppKms),
+    /// OpenBao Transit backend.
     OpenBao(OpenBaoWhatsAppKms),
 }
 
 impl ConfiguredWhatsAppKms {
+    /// Selects the configured KMS backend from the process environment.
     pub fn from_env(
         client: aws_sdk_kms::Client,
         aws_key_id: String,

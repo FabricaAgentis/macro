@@ -151,15 +151,17 @@ async fn run_server() -> anyhow::Result<()> {
                 &credentials.token_kms_key_id,
             )
             .context("invalid Microsoft token KMS configuration")?;
-            let cipher_provider = match provider {
+            let cipher_provider: Arc<dyn MicrosoftTokenCipher> = match provider {
                 macro_kms::MicrosoftDataKeyProvider::Aws { client, key_id } => {
-                    EnvelopeMicrosoftTokenCipher::new(KmsDataKeyProvider::new(client, key_id))
+                    Arc::new(EnvelopeMicrosoftTokenCipher::new(KmsDataKeyProvider::new(
+                        client, key_id,
+                    )))
                 }
-                macro_kms::MicrosoftDataKeyProvider::OpenBao(openbao) => {
-                    EnvelopeMicrosoftTokenCipher::new(OpenBaoDataKeyProvider::new(openbao))
-                }
+                macro_kms::MicrosoftDataKeyProvider::OpenBao(openbao) => Arc::new(
+                    EnvelopeMicrosoftTokenCipher::new(OpenBaoDataKeyProvider::new(openbao)),
+                ),
             };
-            Some(Arc::new(cipher_provider) as Arc<dyn MicrosoftTokenCipher>)
+            Some(cipher_provider)
         }
         None => None,
     };
