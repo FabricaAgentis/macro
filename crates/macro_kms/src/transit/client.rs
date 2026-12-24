@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 use crate::config::OpenBaoTransitConfig;
 use crate::context::canonical_encryption_context;
 use crate::key_id::{StoredKeyId, StoredKeyIdError};
-use crate::transit::error::{TransitCallError, TransitFailureKind};
+use crate::transit::error::TransitCallError;
 
 #[derive(Clone)]
 pub struct TransitClient {
@@ -218,11 +218,5 @@ impl TransitClient {
             .decode(data.plaintext.trim())
             .map_err(|_| TransitCallError::refused())?;
         Ok(Zeroizing::new(plaintext))
-    }
-}
-
-impl TransitCallError {
-    pub fn is_retryable(&self) -> bool {
-        self.kind == TransitFailureKind::Unavailable
     }
 }

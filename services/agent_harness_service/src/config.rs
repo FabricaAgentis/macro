@@ -342,26 +342,27 @@ impl Config {
     /// Resolve the optional key from Doppler or the deployment-injected environment.
     /// KMS key id for MCP OAuth direct encryption (AWS alias/ARN or OpenBao transit name).
     pub fn mcp_oauth_kms_key_id_resolved(&self) -> anyhow::Result<String> {
-        if macro_kms::macro_kms_provider_from_env().ok()
-            == Some(macro_kms::provider::MacroKmsProvider::OpenBao)
+        match macro_kms::macro_kms_provider_from_env().map_err(|error| anyhow::anyhow!("{error}"))?
         {
-            return Ok(
+            macro_kms::provider::MacroKmsProvider::OpenBao => Ok(
                 macro_kms::config::resolve_transit_key_name(
                     "MCP_OAUTH_TRANSIT_KEY",
                     macro_kms::keys::MCP_OAUTH,
                 )
                 .map_err(|error| anyhow::anyhow!("{error}"))?
                 .0,
-            );
+            ),
+            macro_kms::provider::MacroKmsProvider::Aws => {
+                let key = self.mcp_oauth_kms_key_id.as_ref().trim();
+                if key.is_empty() {
+                    anyhow::bail!("MCP_OAUTH_KMS_KEY_ID is required");
+                }
+                Ok(key.to_owned())
+            }
         }
-        let key = self.mcp_oauth_kms_key_id.as_ref().trim();
-        if key.is_empty() {
-            anyhow::bail!("MCP_OAUTH_KMS_KEY_ID is required");
-        }
-        Ok(key.to_owned())
     }
 
-    pub fn codex_oauth_kms_key_id(&self) -> Option<String> {
+    pub fn codex_oauth_kms_key_id(&self) -> anyhow::Result<Option<String>> {
         let configured = self
             .codex_oauth_kms_key_id
             .value()
@@ -372,17 +373,18 @@ impl Config {
         let configured = configured
             .as_deref()
             .filter(|value| !value.trim().is_empty());
-        if macro_kms::macro_kms_provider_from_env().ok()
-            == Some(macro_kms::provider::MacroKmsProvider::OpenBao)
+        match macro_kms::macro_kms_provider_from_env().map_err(|error| anyhow::anyhow!("{error}"))?
         {
-            return macro_kms::config::resolve_transit_key_name(
-                "CODEX_OAUTH_TRANSIT_KEY",
-                macro_kms::keys::CODEX_OAUTH,
-            )
-            .ok()
-            .map(|key| key.0);
+            macro_kms::provider::MacroKmsProvider::OpenBao => Ok(Some(
+                macro_kms::config::resolve_transit_key_name(
+                    "CODEX_OAUTH_TRANSIT_KEY",
+                    macro_kms::keys::CODEX_OAUTH,
+                )
+                .map_err(|error| anyhow::anyhow!("{error}"))?
+                .0,
+            )),
+            macro_kms::provider::MacroKmsProvider::Aws => Ok(configured.map(str::to_owned)),
         }
-        configured.map(str::to_owned)
     }
 
     /// How long a session's command worker waits for its next command before

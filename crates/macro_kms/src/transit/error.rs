@@ -31,13 +31,32 @@ impl TransitCallError {
         }
     }
 
+    pub fn is_retryable(&self) -> bool {
+        self.kind == TransitFailureKind::Unavailable
+    }
+
     pub fn from_http_status(status: reqwest::StatusCode) -> Self {
         if status == reqwest::StatusCode::BAD_REQUEST {
             Self::refused()
-        } else if status.is_server_error() || status == reqwest::StatusCode::SERVICE_UNAVAILABLE {
+        } else if status.is_server_error()
+            || status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        {
             Self::unavailable()
         } else {
             Self::refused()
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn too_many_requests_is_retryable() {
+        let error = TransitCallError::from_http_status(reqwest::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(error.kind(), TransitFailureKind::Unavailable);
+        assert!(error.is_retryable());
     }
 }

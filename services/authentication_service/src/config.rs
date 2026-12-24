@@ -438,7 +438,7 @@ impl Config {
     }
 
     /// Resolve the dedicated CMK, including Pulumi-injected process environment.
-    pub(crate) fn codex_oauth_kms_key_id(&self) -> Option<String> {
+    pub(crate) fn codex_oauth_kms_key_id(&self) -> anyhow::Result<Option<String>> {
         let process = CodexOauthKmsKeyId::new();
         let configured = nonblank_value(self.codex_oauth_kms_key_id.value()).or_else(|| {
             process
@@ -634,15 +634,19 @@ fn resolve_cursor_api_key_kms_key_id(
         .context("CURSOR_API_KEY_KMS_KEY_ID is required")
 }
 
-fn resolve_codex_oauth_key_id(configured: Option<&str>) -> Option<String> {
+fn resolve_codex_oauth_key_id(configured: Option<&str>) -> anyhow::Result<Option<String>> {
     use macro_kms::config::resolve_transit_key_name;
     use macro_kms::{keys, macro_kms_provider_from_env, provider::MacroKmsProvider};
-    if macro_kms_provider_from_env().ok() == Some(MacroKmsProvider::OpenBao) {
-        return resolve_transit_key_name("CODEX_OAUTH_TRANSIT_KEY", keys::CODEX_OAUTH)
-            .ok()
-            .map(|key| key.0);
+    match macro_kms_provider_from_env().map_err(|error| anyhow::anyhow!("{error}"))? {
+        MacroKmsProvider::OpenBao => Ok(Some(
+            resolve_transit_key_name("CODEX_OAUTH_TRANSIT_KEY", keys::CODEX_OAUTH)
+                .map_err(|error| anyhow::anyhow!("{error}"))?
+                .0,
+        )),
+        MacroKmsProvider::Aws => Ok(configured
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_owned)),
     }
-    configured.filter(|value| !value.trim().is_empty()).map(str::to_owned)
 }
 
 #[cfg(test)]

@@ -12,7 +12,24 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 pub mod token;
-use token::{EncryptedMicrosoftToken, MicrosoftRefreshToken, MicrosoftTokenCipher};
+use token::{
+    DataKeyProviderError, EncryptedMicrosoftToken, MicrosoftRefreshToken, MicrosoftTokenCipher,
+    MicrosoftTokenCipherError,
+};
+
+/// Maps envelope cipher failures to grant semantics without hiding legacy rows.
+pub(crate) fn cipher_error_to_auth_error(error: MicrosoftTokenCipherError) -> MicrosoftAuthError {
+    match error {
+        MicrosoftTokenCipherError::DataKey(DataKeyProviderError::LegacyProviderMismatch) => {
+            MicrosoftAuthError::ReauthorizationRequired
+        }
+        MicrosoftTokenCipherError::DataKey(error) if error.is_retryable() => {
+            MicrosoftAuthError::Unavailable
+        }
+        MicrosoftTokenCipherError::DataKey(_) => MicrosoftAuthError::ReauthorizationRequired,
+        _ => MicrosoftAuthError::Unavailable,
+    }
+}
 
 #[cfg(test)]
 mod test;
@@ -645,7 +662,7 @@ impl<R: MicrosoftGrantRepository, P: MicrosoftIdentityProvider, F> MicrosoftAuth
                 .cipher
                 .decrypt(&grant.owner, &grant.email, &grant.envelope)
                 .await
-                .map_err(|_| MicrosoftAuthError::Unavailable)?;
+                .map_err(cipher_error_to_auth_error)?;
             let mut refreshed = self.provider.refresh(&refresh).await?;
             // OAuth permits omitting scope when the granted set is unchanged.
             if refreshed.scopes.is_empty() {
@@ -659,7 +676,7 @@ impl<R: MicrosoftGrantRepository, P: MicrosoftIdentityProvider, F> MicrosoftAuth
                 self.cipher
                     .encrypt(&grant.owner, &grant.email, replacement)
                     .await
-                    .map_err(|_| MicrosoftAuthError::Unavailable)?
+                    .map_err(cipher_error_to_auth_error)?
             } else {
                 grant.envelope.clone()
             };

@@ -1223,7 +1223,7 @@ pub async fn run() -> anyhow::Result<()> {
     .with_pull_requests(session_pull_requests.clone())
     .with_working_branches(session_working_branches);
     let codex_connections: Option<Arc<dyn codex_connection::domain::ConnectionService>> = config
-        .codex_oauth_kms_key_id()
+        .codex_oauth_kms_key_id()?
         .map(|key| {
             let backend = macro_kms::envelope_data_keys(
                 &aws_sdk_kms::Client::new(&aws_config),

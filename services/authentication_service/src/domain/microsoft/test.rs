@@ -1,6 +1,6 @@
 use super::*;
 use feature_flags::{FlagSnapshot, FlagValue, outbound::fake::FakeFeatureFlags};
-use token::MockMicrosoftTokenCipher;
+use token::{DataKeyProviderError, MicrosoftTokenCipherError, MockMicrosoftTokenCipher};
 
 type Service = MicrosoftAuthService<
     MockMicrosoftGrantRepository,
@@ -670,4 +670,24 @@ async fn a_refusal_another_replica_recorded_answers_before_a_cached_token() {
         service.access_token(link, 1, 1, false).await,
         Err(MicrosoftAuthError::ReauthorizationRequired)
     ));
+}
+
+#[test]
+fn legacy_kms_row_maps_to_reconnect_required() {
+    assert_eq!(
+        cipher_error_to_auth_error(MicrosoftTokenCipherError::DataKey(
+            DataKeyProviderError::LegacyProviderMismatch
+        )),
+        MicrosoftAuthError::ReauthorizationRequired
+    );
+}
+
+#[test]
+fn transient_cipher_outage_stays_unavailable() {
+    assert_eq!(
+        cipher_error_to_auth_error(MicrosoftTokenCipherError::DataKey(
+            DataKeyProviderError::DecryptUnavailable
+        )),
+        MicrosoftAuthError::Unavailable
+    );
 }

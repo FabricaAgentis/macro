@@ -117,7 +117,6 @@ pub fn direct_kms_encrypting(
             cursor_api_key::cipher::AwsKmsCiphertexts::new(aws.clone(), aws_key_id),
         )),
         MacroKmsProvider::OpenBao => {
-            reject_openbao_with_aws_key_id(&aws_key_id)?;
             let client = transit_client(transit_env, default_transit_key)?;
             Ok(DirectKmsEncrypting::OpenBao(OpenBaoKmsCiphertexts::encrypting(
                 client,
@@ -178,13 +177,10 @@ pub fn envelope_data_keys(
             client: aws.clone(),
             key_id: aws_key_id,
         }),
-        MacroKmsProvider::OpenBao => {
-            reject_openbao_with_aws_key_id(&aws_key_id)?;
-            Ok(EnvelopeBackend::OpenBao(openbao_envelope(
-                transit_env,
-                default_transit_key,
-            )?))
-        }
+        MacroKmsProvider::OpenBao => Ok(EnvelopeBackend::OpenBao(openbao_envelope(
+            transit_env,
+            default_transit_key,
+        )?)),
     }
 }
 
@@ -247,25 +243,60 @@ pub fn whatsapp_kms(
             client: aws.clone(),
             key_id: aws_key_id,
         }),
-        MacroKmsProvider::OpenBao => {
-            reject_openbao_with_aws_key_id(&aws_key_id)?;
-            Ok(WhatsappKmsBackend::OpenBao(openbao_envelope(
-                "WHATSAPP_SESSION_TRANSIT_KEY",
-                keys::WHATSAPP_SESSION,
-            )?))
-        }
+        MacroKmsProvider::OpenBao => Ok(WhatsappKmsBackend::OpenBao(openbao_envelope(
+            "WHATSAPP_SESSION_TRANSIT_KEY",
+            keys::WHATSAPP_SESSION,
+        )?)),
     }
 }
 
-fn reject_openbao_with_aws_key_id(aws_key_id: &str) -> Result<(), ConfigError> {
-    if aws_key_id.trim().starts_with("alias/")
-        || aws_key_id.trim().starts_with("arn:aws:kms:")
-    {
-        return Err(ConfigError::InvalidKeyName(
-            "AWS KMS key identifiers are not valid when MACRO_KMS_PROVIDER=openbao",
-        ));
+#[cfg(test)]
+mod test {
+    use aws_sdk_kms::Client;
+
+    use super::*;
+
+    fn aws_client() -> Client {
+        Client::from_conf(aws_sdk_kms::Config::builder().behavior_version_latest().build())
     }
-    Ok(())
+
+    fn openbao_test_env() {
+        std::env::set_var("MACRO_KMS_PROVIDER", "openbao");
+        std::env::set_var("OPENBAO_ADDRESS", "http://127.0.0.1:8200");
+        std::env::set_var("OPENBAO_TRANSIT_TOKEN", "test-token");
+        std::env::remove_var("OPENBAO_TRANSIT_TOKEN_FILE");
+        std::env::remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
+    }
+
+    fn clear_openbao_test_env() {
+        std::env::remove_var("MACRO_KMS_PROVIDER");
+        std::env::remove_var("OPENBAO_ADDRESS");
+        std::env::remove_var("OPENBAO_TRANSIT_TOKEN");
+        std::env::remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
+    }
+
+    #[test]
+    fn whatsapp_kms_ignores_legacy_aws_alias_when_openbao_is_active() {
+        openbao_test_env();
+        let result = whatsapp_kms(
+            &aws_client(),
+            "alias/whatsapp-session-service-local".to_owned(),
+        );
+        assert!(matches!(result, Ok(WhatsappKmsBackend::OpenBao(_))));
+        clear_openbao_test_env();
+    }
+
+    #[test]
+    fn whatsapp_kms_rejects_invalid_transit_key_override() {
+        openbao_test_env();
+        std::env::set_var("WHATSAPP_SESSION_TRANSIT_KEY", "alias/bad");
+        let result = whatsapp_kms(
+            &aws_client(),
+            "alias/whatsapp-session-service-local".to_owned(),
+        );
+        assert!(matches!(result, Err(ConfigError::InvalidKeyName(_))));
+        clear_openbao_test_env();
+    }
 }
 
 pub fn direct_kms_encrypting_arc(

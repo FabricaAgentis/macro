@@ -617,7 +617,7 @@ async fn run_server() -> anyhow::Result<()> {
         ConnectionGatewayStatusBroadcaster::new(connection_gateway_client.clone()),
     ));
 
-    let codex_connection = if let Some(key_id) = config.codex_oauth_kms_key_id() {
+    let codex_connection = if let Some(key_id) = config.codex_oauth_kms_key_id()? {
         let backend = macro_kms::envelope_data_keys(
             &aws_sdk_kms::Client::new(&aws_config),
             key_id,

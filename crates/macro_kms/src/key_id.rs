@@ -72,6 +72,12 @@ pub fn reject_aws_alias_for_openbao(value: &str) -> Result<(), &'static str> {
         Err("AWS KMS key identifiers are not valid when MACRO_KMS_PROVIDER=openbao")
     } else if trimmed.is_empty() {
         Err("key name must be nonblank")
+    } else if trimmed.contains('/')
+        || trimmed.contains("..")
+        || trimmed.contains('\0')
+        || trimmed.contains('%')
+    {
+        Err("transit key name must be a single safe path segment")
     } else {
         Ok(())
     }
