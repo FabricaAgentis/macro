@@ -34,11 +34,17 @@ pub enum ConfigError {
     UnsupportedProvider(String),
     #[error("{0}")]
     InvalidKeyName(&'static str),
+    #[error("{0} contains non-UTF-8 data")]
+    InvalidUnicode(&'static str),
+}
+
+pub(crate) fn read_optional_env(name: &'static str) -> Result<Option<String>, ConfigError> {
+    optional_read_env_var(name).map_err(|_| ConfigError::InvalidUnicode(name))
 }
 
 /// Reads [`PROVIDER_VAR`]; unset or `aws` selects AWS KMS.
 pub fn macro_kms_provider_from_env() -> Result<MacroKmsProvider, ConfigError> {
-    let value = optional_read_env_var(PROVIDER_VAR)?;
+    let value = read_optional_env(PROVIDER_VAR)?;
     match value.as_deref() {
         None => Ok(MacroKmsProvider::Aws),
         Some(raw) => MacroKmsProvider::parse(raw),

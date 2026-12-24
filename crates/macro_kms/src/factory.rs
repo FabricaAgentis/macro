@@ -255,28 +255,30 @@ mod test {
     use aws_sdk_kms::Client;
 
     use super::*;
+    use crate::test_env::{remove_var, set_var, EnvGuard};
 
     fn aws_client() -> Client {
         Client::from_conf(aws_sdk_kms::Config::builder().behavior_version_latest().build())
     }
 
     fn openbao_test_env() {
-        std::env::set_var("MACRO_KMS_PROVIDER", "openbao");
-        std::env::set_var("OPENBAO_ADDRESS", "http://127.0.0.1:8200");
-        std::env::set_var("OPENBAO_TRANSIT_TOKEN", "test-token");
-        std::env::remove_var("OPENBAO_TRANSIT_TOKEN_FILE");
-        std::env::remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
+        set_var("MACRO_KMS_PROVIDER", "openbao");
+        set_var("OPENBAO_ADDRESS", "http://127.0.0.1:8200");
+        set_var("OPENBAO_TRANSIT_TOKEN", "test-token");
+        remove_var("OPENBAO_TRANSIT_TOKEN_FILE");
+        remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
     }
 
     fn clear_openbao_test_env() {
-        std::env::remove_var("MACRO_KMS_PROVIDER");
-        std::env::remove_var("OPENBAO_ADDRESS");
-        std::env::remove_var("OPENBAO_TRANSIT_TOKEN");
-        std::env::remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
+        remove_var("MACRO_KMS_PROVIDER");
+        remove_var("OPENBAO_ADDRESS");
+        remove_var("OPENBAO_TRANSIT_TOKEN");
+        remove_var("WHATSAPP_SESSION_TRANSIT_KEY");
     }
 
     #[test]
     fn whatsapp_kms_ignores_legacy_aws_alias_when_openbao_is_active() {
+        let _guard = EnvGuard::new();
         openbao_test_env();
         let result = whatsapp_kms(
             &aws_client(),
@@ -288,8 +290,9 @@ mod test {
 
     #[test]
     fn whatsapp_kms_rejects_invalid_transit_key_override() {
+        let _guard = EnvGuard::new();
         openbao_test_env();
-        std::env::set_var("WHATSAPP_SESSION_TRANSIT_KEY", "alias/bad");
+        set_var("WHATSAPP_SESSION_TRANSIT_KEY", "alias/bad");
         let result = whatsapp_kms(
             &aws_client(),
             "alias/whatsapp-session-service-local".to_owned(),

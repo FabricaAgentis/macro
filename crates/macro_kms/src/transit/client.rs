@@ -147,6 +147,7 @@ impl TransitClient {
         encryption_context: &HashMap<String, String>,
     ) -> Result<Zeroizing<Vec<u8>>, TransitCallError> {
         self.decrypt_vault_blob(stored_key_id, ciphertext, encryption_context)
+            .await
     }
 
     pub async fn encrypt(
@@ -179,6 +180,7 @@ impl TransitClient {
         encryption_context: &HashMap<String, String>,
     ) -> Result<Zeroizing<Vec<u8>>, TransitCallError> {
         self.decrypt_vault_blob(stored_key_id, ciphertext, encryption_context)
+            .await
     }
 
     async fn decrypt_vault_blob(

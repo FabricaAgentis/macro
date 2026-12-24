@@ -691,3 +691,23 @@ fn transient_cipher_outage_stays_unavailable() {
         MicrosoftAuthError::Unavailable
     );
 }
+
+#[test]
+fn permanent_generate_failed_stays_unavailable_not_reconnect() {
+    assert_eq!(
+        cipher_error_to_auth_error(MicrosoftTokenCipherError::DataKey(
+            DataKeyProviderError::GenerateFailed
+        )),
+        MicrosoftAuthError::Unavailable
+    );
+}
+
+#[test]
+fn permanent_decrypt_failed_stays_unavailable_not_reconnect() {
+    assert_eq!(
+        cipher_error_to_auth_error(MicrosoftTokenCipherError::DataKey(
+            DataKeyProviderError::DecryptFailed
+        )),
+        MicrosoftAuthError::Unavailable
+    );
+}

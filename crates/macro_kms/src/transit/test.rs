@@ -86,11 +86,7 @@ async fn spawn_server(captured: Captured) -> String {
 }
 
 fn test_client(address: &str) -> TransitClient {
-    std::env::set_var("OPENBAO_ADDRESS", address);
-    std::env::set_var("OPENBAO_TRANSIT_TOKEN", "test-token");
-    std::env::remove_var("OPENBAO_TRANSIT_TOKEN_FILE");
-    std::env::set_var("OPENBAO_TRANSIT_MOUNT", "transit");
-    let config = OpenBaoTransitConfig::from_env().unwrap();
+    let config = OpenBaoTransitConfig::for_test(address, "transit", "test-token");
     TransitClient::new(config, "macro-microsoft-token".into())
 }
 

@@ -1,11 +1,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use macro_env_var::optional_read_env_var;
 use zeroize::Zeroizing;
 
 use crate::key_id::reject_aws_alias_for_openbao;
-use crate::provider::ConfigError;
+use crate::provider::{read_optional_env, ConfigError};
 
 pub const ADDRESS_VAR: &str = "OPENBAO_ADDRESS";
 pub const MOUNT_VAR: &str = "OPENBAO_TRANSIT_MOUNT";
@@ -53,14 +52,14 @@ impl OpenBaoTransitConfig {
     /// Load from the environment. Fails when OpenBao is selected but required
     /// settings are missing or ambiguous.
     pub fn from_env() -> Result<Self, ConfigError> {
-        let address = optional_read_env_var(ADDRESS_VAR)?
+        let address = read_optional_env(ADDRESS_VAR)?
             .filter(|value| !value.trim().is_empty())
             .ok_or(ConfigError::Missing(ADDRESS_VAR))?;
-        let mount = optional_read_env_var(MOUNT_VAR)?
+        let mount = read_optional_env(MOUNT_VAR)?
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| DEFAULT_MOUNT.to_owned());
-        let inline = optional_read_env_var(TOKEN_VAR)?;
-        let file = optional_read_env_var(TOKEN_FILE_VAR)?;
+        let inline = read_optional_env(TOKEN_VAR)?;
+        let file = read_optional_env(TOKEN_FILE_VAR)?;
         let token_source = match (inline, file) {
             (Some(_), Some(_)) => {
                 return Err(ConfigError::AmbiguousToken(TOKEN_VAR, TOKEN_FILE_VAR));
@@ -88,6 +87,20 @@ impl OpenBaoTransitConfig {
         })
     }
 
+    /// In-process configuration for wire-level unit tests (no environment reads).
+    #[cfg(test)]
+    pub(crate) fn for_test(
+        address: impl Into<String>,
+        mount: impl Into<String>,
+        token: impl Into<String>,
+    ) -> Self {
+        Self {
+            address: address.into(),
+            mount: mount.into(),
+            token_source: TokenSource::Inline(Zeroizing::new(token.into())),
+        }
+    }
+
     pub fn read_token(&self) -> Result<Zeroizing<String>, ConfigError> {
         match &self.token_source {
             TokenSource::Inline(token) => Ok(Zeroizing::new(token.to_string())),
@@ -108,7 +121,7 @@ pub fn resolve_transit_key_name(
     env_var: &'static str,
     default: &'static str,
 ) -> Result<TransitKeyName, ConfigError> {
-    let value = optional_read_env_var(env_var)?
+    let value = read_optional_env(env_var)?
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| default.to_owned());
     reject_aws_alias_for_openbao(&value).map_err(ConfigError::InvalidKeyName)?;

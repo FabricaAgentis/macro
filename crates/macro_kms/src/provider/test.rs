@@ -1,8 +1,10 @@
 use super::*;
+use crate::test_env::{remove_var, EnvGuard};
 
 #[test]
 fn unset_defaults_to_aws() {
-    std::env::remove_var(PROVIDER_VAR);
+    let _guard = EnvGuard::new();
+    remove_var(PROVIDER_VAR);
     assert_eq!(
         macro_kms_provider_from_env().unwrap(),
         MacroKmsProvider::Aws

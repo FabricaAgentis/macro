@@ -23,10 +23,7 @@ pub(crate) fn cipher_error_to_auth_error(error: MicrosoftTokenCipherError) -> Mi
         MicrosoftTokenCipherError::DataKey(DataKeyProviderError::LegacyProviderMismatch) => {
             MicrosoftAuthError::ReauthorizationRequired
         }
-        MicrosoftTokenCipherError::DataKey(error) if error.is_retryable() => {
-            MicrosoftAuthError::Unavailable
-        }
-        MicrosoftTokenCipherError::DataKey(_) => MicrosoftAuthError::ReauthorizationRequired,
+        MicrosoftTokenCipherError::DataKey(_) => MicrosoftAuthError::Unavailable,
         _ => MicrosoftAuthError::Unavailable,
     }
 }

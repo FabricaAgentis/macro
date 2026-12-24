@@ -2,7 +2,7 @@
 //!
 //! Raw Transit HTTP lives here (not in `openbao_client`, which is Passwords KV).
 
-#![forbid(unsafe_code)]
+#![cfg_attr(not(test), forbid(unsafe_code))]
 
 pub mod config;
 pub mod provider;
@@ -12,6 +12,8 @@ mod envelope;
 mod factory;
 mod key_id;
 mod transit;
+#[cfg(test)]
+mod test_env;
 
 pub use config::{OpenBaoTransitConfig, TransitKeyName};
 pub use context::canonical_encryption_context;
