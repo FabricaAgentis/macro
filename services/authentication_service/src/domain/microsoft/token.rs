@@ -64,12 +64,27 @@ pub enum MicrosoftTokenCipherError {
     DecryptionFailed,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DataKeyProviderError {
     #[error("KMS GenerateDataKey failed")]
     GenerateFailed,
+    #[error("KMS GenerateDataKey is temporarily unavailable")]
+    GenerateUnavailable,
     #[error("KMS Decrypt failed")]
     DecryptFailed,
+    #[error("KMS Decrypt is temporarily unavailable")]
+    DecryptUnavailable,
+    #[error("stored KMS key requires reconnect")]
+    LegacyProviderMismatch,
     #[error("KMS returned a malformed data key")]
     MalformedResponse,
+}
+
+impl DataKeyProviderError {
+    pub const fn is_retryable(&self) -> bool {
+        matches!(
+            self,
+            Self::GenerateUnavailable | Self::DecryptUnavailable
+        )
+    }
 }

@@ -147,6 +147,68 @@ impl KmsDataKeyProvider {
     }
 }
 
+/// OpenBao Transit envelope data-key provider.
+pub struct OpenBaoDataKeyProvider {
+    kms: macro_kms::OpenBaoEnvelopeKms,
+}
+
+impl OpenBaoDataKeyProvider {
+    pub fn new(kms: macro_kms::OpenBaoEnvelopeKms) -> Self {
+        Self { kms }
+    }
+}
+
+#[async_trait::async_trait]
+impl DataKeyProvider for OpenBaoDataKeyProvider {
+    async fn generate_data_key(
+        &self,
+        encryption_context: HashMap<String, String>,
+    ) -> Result<GeneratedDataKey, DataKeyProviderError> {
+        let data_key = self
+            .kms
+            .generate_data_key(encryption_context)
+            .await
+            .map_err(map_envelope_error_generate)?;
+        Ok(GeneratedDataKey {
+            plaintext: data_key.plaintext,
+            encrypted: data_key.encrypted,
+            key_id: data_key.kms_key_id,
+        })
+    }
+
+    async fn decrypt_data_key(
+        &self,
+        key_id: &str,
+        encrypted_data_key: &[u8],
+        encryption_context: HashMap<String, String>,
+    ) -> Result<Zeroizing<Vec<u8>>, DataKeyProviderError> {
+        self.kms
+            .decrypt_data_key(key_id, encrypted_data_key, encryption_context)
+            .await
+            .map_err(map_envelope_error_decrypt)
+    }
+}
+
+fn map_envelope_error_generate(error: macro_kms::EnvelopeKmsError) -> DataKeyProviderError {
+    match error {
+        macro_kms::EnvelopeKmsError::Unavailable => DataKeyProviderError::GenerateUnavailable,
+        macro_kms::EnvelopeKmsError::LegacyProviderMismatch => {
+            DataKeyProviderError::LegacyProviderMismatch
+        }
+        macro_kms::EnvelopeKmsError::Refused => DataKeyProviderError::GenerateFailed,
+    }
+}
+
+fn map_envelope_error_decrypt(error: macro_kms::EnvelopeKmsError) -> DataKeyProviderError {
+    match error {
+        macro_kms::EnvelopeKmsError::Unavailable => DataKeyProviderError::DecryptUnavailable,
+        macro_kms::EnvelopeKmsError::LegacyProviderMismatch => {
+            DataKeyProviderError::LegacyProviderMismatch
+        }
+        macro_kms::EnvelopeKmsError::Refused => DataKeyProviderError::DecryptFailed,
+    }
+}
+
 #[async_trait::async_trait]
 impl DataKeyProvider for KmsDataKeyProvider {
     async fn generate_data_key(
@@ -286,5 +348,7 @@ fn validate_envelope(envelope: &EncryptedMicrosoftToken) -> Result<(), Microsoft
     Ok(())
 }
 
+#[cfg(test)]
+mod openbao_test;
 #[cfg(test)]
 mod test;

@@ -12,7 +12,6 @@ use crate::config::Config;
 use analytics::McpAnalytics;
 use analytics_client::{AnalyticsClient, AnalyticsClientConfig, PostHogConfig};
 use anyhow::Context;
-use cursor_api_key::cipher::AwsKmsCiphertexts;
 use macro_auth::middleware::decode_jwt::JwtValidationArgs;
 use mcp_auth_proxy::{
     domain::{
@@ -239,10 +238,13 @@ async fn build_auth_proxy(
     };
     let postgres = PostgresAuthStore::new(
         db,
-        Arc::new(AwsKmsCiphertexts::new(
-            kms,
-            config.mcp_oauth_kms_key_id.as_ref().to_owned(),
-        )),
+        macro_kms::direct_kms_encrypting_arc(
+            &kms,
+            config.mcp_oauth_kms_key_id_resolved()?,
+            "MCP_OAUTH_TRANSIT_KEY",
+            macro_kms::keys::MCP_OAUTH,
+        )
+        .context("invalid MCP OAuth KMS configuration")?,
     );
     let store = Arc::new(RedisCutoverAuthStore::new(
         postgres.clone(),

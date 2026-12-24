@@ -146,7 +146,7 @@ use coding_agent::PgCodingAgentSource;
 use config::{Config, Environment};
 use connection_gateway_client::ConnectionGatewayClient;
 use containers::{InMemRuntime, RoutedContainers};
-use cursor_api_key::cipher::{AwsKmsCiphertexts, KmsCursorApiKeyCipher};
+use cursor_api_key::cipher::KmsCursorApiKeyCipher;
 use cursor_cloud_agents::api::cursor_api_base_url;
 use entity_registry::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
@@ -1105,9 +1105,14 @@ pub async fn run() -> anyhow::Result<()> {
     let agent_keys: Arc<dyn agent_api_keys::domain::AgentKeys> =
         Arc::new(agent_api_keys::domain::AgentKeyService::new(
             agent_api_keys::outbound::PgAgentKeyRepo::new(pool.clone()),
-            agent_api_keys::outbound::KmsAgentKeyCipher::new(AwsKmsCiphertexts::decrypting(
-                aws_sdk_kms::Client::new(&aws_config),
-            )),
+            agent_api_keys::outbound::KmsAgentKeyCipher::new(
+                macro_kms::direct_kms_decrypting(
+                    &aws_sdk_kms::Client::new(&aws_config),
+                    "CURSOR_API_KEY_TRANSIT_KEY",
+                    macro_kms::keys::CURSOR_API_KEY,
+                )
+                .context("invalid agent API key KMS configuration")?,
+            ),
             agent_api_keys::outbound::EntitlementKeyPlans::new(
                 ai_billing::composition::pg_entitlement_source(pool.clone()),
             ),
@@ -1150,9 +1155,14 @@ pub async fn run() -> anyhow::Result<()> {
     // harness whose IAM role grants more than it uses.
     let cursor_keys = PgCursorApiKeys::new(
         pool.clone(),
-        KmsCursorApiKeyCipher::new(AwsKmsCiphertexts::decrypting(aws_sdk_kms::Client::new(
-            &aws_config,
-        ))),
+        KmsCursorApiKeyCipher::new(
+            macro_kms::direct_kms_decrypting(
+                &aws_sdk_kms::Client::new(&aws_config),
+                "CURSOR_API_KEY_TRANSIT_KEY",
+                macro_kms::keys::CURSOR_API_KEY,
+            )
+            .context("invalid Cursor API key KMS configuration")?,
+        ),
     );
     // Which repositories a session may work on is the owner's question, not
     // the deployment's: the same App credentials the egress proxy mints tokens
@@ -1213,12 +1223,17 @@ pub async fn run() -> anyhow::Result<()> {
     .with_pull_requests(session_pull_requests.clone())
     .with_working_branches(session_working_branches);
     let codex_connections: Option<Arc<dyn codex_connection::domain::ConnectionService>> = config
-        .codex_oauth_kms_key_id()
+        .codex_oauth_kms_key_id()?
         .map(|key| {
-            let cipher = codex_connection::outbound::cipher::EnvelopeCipher::new(
-                aws_sdk_kms::Client::new(&aws_config),
+            let backend = macro_kms::envelope_data_keys(
+                &aws_sdk_kms::Client::new(&aws_config),
                 key,
-            )?;
+                "CODEX_OAUTH_TRANSIT_KEY",
+                macro_kms::keys::CODEX_OAUTH,
+            )
+            .context("invalid Codex OAuth KMS configuration")?;
+            let cipher =
+                codex_connection::outbound::cipher::EnvelopeCipher::from_backend(backend)?;
             let repository = codex_connection::outbound::postgres::PostgresRepository::new(
                 pool.clone(),
                 Arc::new(cipher),

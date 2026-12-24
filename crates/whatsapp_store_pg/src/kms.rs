@@ -158,6 +158,108 @@ impl AwsWhatsAppKms {
     }
 }
 
+/// [`WhatsAppKms`] backed by OpenBao Transit envelope data keys.
+#[derive(Clone)]
+pub struct OpenBaoWhatsAppKms {
+    inner: macro_kms::OpenBaoEnvelopeKms,
+}
+
+impl OpenBaoWhatsAppKms {
+    /// Wraps an [`macro_kms::OpenBaoEnvelopeKms`] client.
+    pub fn new(inner: macro_kms::OpenBaoEnvelopeKms) -> Self {
+        Self { inner }
+    }
+}
+
+impl WhatsAppKms for OpenBaoWhatsAppKms {
+    #[tracing::instrument(skip_all, err)]
+    async fn generate_data_key(
+        &self,
+        encryption_context: HashMap<String, String>,
+    ) -> Result<GeneratedDataKey, WhatsAppKmsError> {
+        let key = self
+            .inner
+            .generate_data_key(encryption_context)
+            .await
+            .map_err(map_envelope_error)?;
+        Ok(GeneratedDataKey {
+            plaintext: key.plaintext,
+            ciphertext: key.encrypted,
+            kms_key_id: key.kms_key_id,
+        })
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn decrypt(
+        &self,
+        kms_key_id: &str,
+        ciphertext: &[u8],
+        encryption_context: HashMap<String, String>,
+    ) -> Result<Zeroizing<Vec<u8>>, WhatsAppKmsError> {
+        self.inner
+            .decrypt_data_key(kms_key_id, ciphertext, encryption_context)
+            .await
+            .map_err(map_envelope_error)
+    }
+}
+
+/// AWS or OpenBao Transit, selected by [`macro_kms::macro_kms_provider_from_env`].
+pub enum ConfiguredWhatsAppKms {
+    /// AWS KMS backend.
+    Aws(AwsWhatsAppKms),
+    /// OpenBao Transit backend.
+    OpenBao(OpenBaoWhatsAppKms),
+}
+
+impl ConfiguredWhatsAppKms {
+    /// Selects the configured KMS backend from the process environment.
+    pub fn from_env(
+        client: aws_sdk_kms::Client,
+        aws_key_id: String,
+    ) -> Result<Self, macro_kms::provider::ConfigError> {
+        Ok(match macro_kms::whatsapp_kms(&client, aws_key_id)? {
+            macro_kms::WhatsappKmsBackend::Aws { client, key_id } => {
+                Self::Aws(AwsWhatsAppKms::new(client, key_id))
+            }
+            macro_kms::WhatsappKmsBackend::OpenBao(openbao) => {
+                Self::OpenBao(OpenBaoWhatsAppKms::new(openbao))
+            }
+        })
+    }
+}
+
+impl WhatsAppKms for ConfiguredWhatsAppKms {
+    async fn generate_data_key(
+        &self,
+        encryption_context: HashMap<String, String>,
+    ) -> Result<GeneratedDataKey, WhatsAppKmsError> {
+        match self {
+            Self::Aws(inner) => inner.generate_data_key(encryption_context).await,
+            Self::OpenBao(inner) => inner.generate_data_key(encryption_context).await,
+        }
+    }
+
+    async fn decrypt(
+        &self,
+        kms_key_id: &str,
+        ciphertext: &[u8],
+        encryption_context: HashMap<String, String>,
+    ) -> Result<Zeroizing<Vec<u8>>, WhatsAppKmsError> {
+        match self {
+            Self::Aws(inner) => inner.decrypt(kms_key_id, ciphertext, encryption_context).await,
+            Self::OpenBao(inner) => inner.decrypt(kms_key_id, ciphertext, encryption_context).await,
+        }
+    }
+}
+
+fn map_envelope_error(error: macro_kms::EnvelopeKmsError) -> WhatsAppKmsError {
+    match error {
+        macro_kms::EnvelopeKmsError::Unavailable => WhatsAppKmsError::unavailable(),
+        macro_kms::EnvelopeKmsError::LegacyProviderMismatch
+        | macro_kms::EnvelopeKmsError::Refused => WhatsAppKmsError::refused(),
+    }
+}
+
 impl WhatsAppKms for AwsWhatsAppKms {
     #[tracing::instrument(skip_all, err)]
     async fn generate_data_key(
