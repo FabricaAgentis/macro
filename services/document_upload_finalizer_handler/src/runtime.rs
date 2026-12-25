@@ -7,7 +7,10 @@ use entity_registry_db_utils::OwnedEntityRegistrar;
 use lexical_client::LexicalClient;
 use macro_env_var::env_vars;
 use macro_service_urls::{LexicalServiceUrl, SyncServiceUrl};
-use sqlx::postgres::PgPoolOptions;
+use std::str::FromStr;
+use std::time::Duration;
+
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sync_service_client::SyncServiceClient;
 
 use crate::app::{DocumentUploadFinalizer, ObjectCreated};
@@ -53,7 +56,11 @@ impl AppContext {
 
         let db_pool = PgPoolOptions::new()
             .max_connections(5)
-            .connect(database_url.as_ref())
+            .idle_timeout(Duration::from_secs(60))
+            .connect_with(
+                PgConnectOptions::from_str(database_url.as_ref())?
+                    .application_name("document_upload_finalizer"),
+            )
             .await
             .context("failed to connect to postgres")?;
 

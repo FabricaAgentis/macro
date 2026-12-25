@@ -30,8 +30,8 @@ use macro_event_broker::{GlobalSpawner, KafkaEventPublisher, MacroEventBrokerSer
 use macro_service_urls::ConnectionGatewayUrl;
 use secretsmanager_client::SecretManager;
 use sha2::Sha256;
-use sqlx::postgres::PgPoolOptions;
-use std::sync::Arc;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use std::{str::FromStr, sync::Arc, time::Duration};
 
 mod api;
 mod config;
@@ -59,7 +59,11 @@ pub async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(config.database_url.as_ref())
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(config.database_url.as_ref())?
+                .application_name("notification_service"),
+        )
         .await
         .context("could not connect to db")?;
 

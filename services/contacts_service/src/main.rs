@@ -1,6 +1,7 @@
 #![recursion_limit = "256"]
 mod config;
 mod health;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use anyhow::Context;
@@ -19,7 +20,7 @@ use macro_authorization::{
 use macro_entrypoint::MacroEntrypoint;
 use macro_service_urls::ConnectionGatewayUrl;
 use rate_limit::{RateLimitServiceImpl, RedisRateLimitAdapter};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqs_worker::SQSWorker;
 use std::time::Duration;
 use utoipa::OpenApi;
@@ -40,7 +41,10 @@ async fn connect_to_database(config: &Config) -> anyhow::Result<sqlx::PgPool> {
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(database_url)
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(database_url.as_ref())?.application_name("contacts_service"),
+        )
         .await
         .context("could not connect to db")?;
     Ok(db)

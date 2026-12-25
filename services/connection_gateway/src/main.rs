@@ -5,7 +5,7 @@ mod constants;
 mod context;
 mod model;
 mod service;
-use std::{sync::Arc, time::Duration};
+use std::{str::FromStr, sync::Arc, time::Duration};
 
 use crate::{
     api::router,
@@ -42,7 +42,7 @@ use macro_env::Environment;
 use macro_tower_layers::MacroRequestIdAndTracingLayer;
 use service::dynamodb::create_dynamo_db_connection_manager;
 use service::redis::poll_messages;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use stream::outbound::redis_pg::{RedisPostgresStreamManager, RedisPostgresStreamRepo};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tower_http::cors::CorsLayer;
@@ -108,9 +108,13 @@ async fn main() -> Result<()> {
         RedisLastOnlineRepo::new(redis_connection.clone()),
     )));
     let pgpool = PgPoolOptions::new()
-        .min_connections(3)
+        .min_connections(1)
         .max_connections(20)
-        .connect(config.macro_db_url.as_ref())
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(config.macro_db_url.as_ref())?
+                .application_name("connection_gateway"),
+        )
         .await?;
 
     let stream_service = RedisPostgresStreamRepo::new((*redis_client).clone(), pgpool.clone());
