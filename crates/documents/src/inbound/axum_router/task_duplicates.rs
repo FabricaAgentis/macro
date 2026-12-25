@@ -126,18 +126,17 @@ pub async fn task_similarity_search_handler<
     // than round-tripping through lexical-service on this latency-sensitive path.
     let markdown = EmbeddingMarkdown::from_client_trusted(request.markdown.unwrap_or_default());
 
-    let results = state
-        .task_dedup_service
-        .similarity_search(
-            user.authorization.user.macro_user_id.as_ref(),
-            team_id,
-            &request.task_name,
-            &markdown,
-        )
-        .await
-        .map_err(task_dedup_error)?;
-
-    Ok(Json(TaskSimilaritySearchResponse { results }))
+    map_similarity_search_result(
+        state
+            .task_dedup_service
+            .similarity_search(
+                user.authorization.user.macro_user_id.as_ref(),
+                team_id,
+                &request.task_name,
+                &markdown,
+            )
+            .await,
+    )
 }
 
 /// Handler for `POST /documents/{document_id}/duplicates/dismiss`.
@@ -227,6 +226,27 @@ pub fn spawn_task_duplicate_detection(
     });
 }
 
+/// Maps similarity-search outcomes for the HTTP handler. Embedding, rerank, and
+/// vector-search failures are treated as an unavailable dependency and return an
+/// empty result set so the composer can continue without configured API keys.
+fn map_similarity_search_result(
+    result: Result<Vec<TaskSimilarityResult>, TaskDedupError>,
+) -> Result<Json<TaskSimilaritySearchResponse>, DocumentError> {
+    match result {
+        Ok(results) => Ok(Json(TaskSimilaritySearchResponse { results })),
+        Err(TaskDedupError::Dependency(error)) => {
+            tracing::warn!(
+                error=?error,
+                "task similarity search skipped; embedding/rerank dependency unavailable"
+            );
+            Ok(Json(TaskSimilaritySearchResponse {
+                results: Vec::new(),
+            }))
+        }
+        Err(error) => Err(task_dedup_error(error)),
+    }
+}
+
 fn task_dedup_error(error: TaskDedupError) -> DocumentError {
     match error {
         TaskDedupError::MatchNotFound => {
@@ -234,5 +254,28 @@ fn task_dedup_error(error: TaskDedupError) -> DocumentError {
         }
         TaskDedupError::Storage(error) => DocumentError::Internal(error.into()),
         TaskDedupError::Dependency(error) => DocumentError::Internal(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::anyhow;
+
+    #[test]
+    fn similarity_search_dependency_returns_empty_results() {
+        let response = map_similarity_search_result(Err(TaskDedupError::Dependency(anyhow!(
+            "invalid_api_key"
+        ))))
+        .expect("dependency errors should not fail the request");
+        assert!(response.0.results.is_empty());
+    }
+
+    #[test]
+    fn similarity_search_storage_maps_to_internal() {
+        let error = map_similarity_search_result(Err(TaskDedupError::Storage(
+            rootcause::report!("connection refused").into_dynamic(),
+        )));
+        assert!(matches!(error, Err(DocumentError::Internal(_))));
     }
 }
