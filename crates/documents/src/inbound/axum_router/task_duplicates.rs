@@ -80,6 +80,15 @@ pub enum SimilaritySearchError {
     Document(DocumentError),
 }
 
+impl std::fmt::Display for SimilaritySearchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotImplemented(message) => f.write_str(message),
+            Self::Document(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
 impl IntoResponse for SimilaritySearchError {
     fn into_response(self) -> axum::response::Response {
         match self {
@@ -291,37 +300,44 @@ mod tests {
 
     #[test]
     fn similarity_search_dependency_returns_not_implemented() {
-        let error = map_similarity_search_result(Err(TaskDedupError::Dependency(anyhow!(
+        match map_similarity_search_result(Err(TaskDedupError::Dependency(anyhow!(
             "invalid_api_key"
-        ))));
-        assert!(matches!(
-            &error,
-            Err(SimilaritySearchError::NotImplemented(_))
-        ));
-        assert_eq!(
-            error.unwrap_err().into_response().status(),
-            StatusCode::NOT_IMPLEMENTED
-        );
+        )))) {
+            Err(error) => {
+                assert!(matches!(error, SimilaritySearchError::NotImplemented(_)));
+                assert_eq!(
+                    error.into_response().status(),
+                    StatusCode::NOT_IMPLEMENTED
+                );
+            }
+            Ok(_) => panic!("expected dependency error"),
+        }
     }
 
     #[test]
     fn similarity_search_storage_maps_to_internal() {
-        let error = map_similarity_search_result(Err(TaskDedupError::Storage(
+        match map_similarity_search_result(Err(TaskDedupError::Storage(
             rootcause::report!("connection refused").into_dynamic(),
-        )));
-        assert!(matches!(
-            &error,
-            Err(SimilaritySearchError::Document(DocumentError::Internal(_)))
-        ));
-        assert_eq!(
-            error.unwrap_err().into_response().status(),
-            StatusCode::INTERNAL_SERVER_ERROR
-        );
+        ))) {
+            Err(error) => {
+                assert!(matches!(
+                    error,
+                    SimilaritySearchError::Document(DocumentError::Internal(_))
+                ));
+                assert_eq!(
+                    error.into_response().status(),
+                    StatusCode::INTERNAL_SERVER_ERROR
+                );
+            }
+            Ok(_) => panic!("expected storage error"),
+        }
     }
 
     #[test]
     fn similarity_search_ok_returns_results() {
-        let response = map_similarity_search_result(Ok(Vec::new())).expect("ok");
-        assert!(response.0.results.is_empty());
+        match map_similarity_search_result(Ok(Vec::new())) {
+            Ok(response) => assert!(response.0.results.is_empty()),
+            Err(_) => panic!("expected ok"),
+        }
     }
 }
