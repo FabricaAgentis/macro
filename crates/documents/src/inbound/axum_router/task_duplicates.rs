@@ -5,6 +5,8 @@ use std::sync::Arc;
 use axum::{
     Extension, Json,
     extract::{Path, State},
+    http::StatusCode,
+    response::IntoResponse,
 };
 use entity_access::domain::models::MemberTeamRole;
 use entity_access::domain::ports::EntityAccessService;
@@ -69,6 +71,30 @@ pub struct TaskSimilaritySearchResponse {
     pub results: Vec<TaskSimilarityResult>,
 }
 
+/// Errors specific to the similarity-search endpoint (501 when dependencies are absent).
+#[derive(Debug)]
+pub enum SimilaritySearchError {
+    /// Embedding or rerank is not configured or the provider call failed.
+    NotImplemented(&'static str),
+    /// Standard document errors (404, 500, etc.).
+    Document(DocumentError),
+}
+
+impl IntoResponse for SimilaritySearchError {
+    fn into_response(self) -> axum::response::Response {
+        match self {
+            SimilaritySearchError::NotImplemented(message) => (
+                StatusCode::NOT_IMPLEMENTED,
+                Json(model_error_response::ErrorResponse {
+                    message: message.into(),
+                }),
+            )
+                .into_response(),
+            SimilaritySearchError::Document(error) => error.into_response(),
+        }
+    }
+}
+
 /// Handler for `GET /documents/{document_id}/duplicates`.
 #[tracing::instrument(skip(state, _access), err)]
 pub async fn get_task_duplicates_handler<
@@ -102,6 +128,7 @@ pub async fn get_task_duplicates_handler<
         (status = 200, body = inline(TaskSimilaritySearchResponse)),
         (status = 401, body = model_error_response::ErrorResponse),
         (status = 500, body = model_error_response::ErrorResponse),
+        (status = 501, body = model_error_response::ErrorResponse),
     )
 )]
 #[tracing::instrument(skip(state, user, optional_team, request), fields(user_id=?user.authorization.user.macro_user_id), err)]
@@ -114,7 +141,7 @@ pub async fn task_similarity_search_handler<
     user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
     optional_team: OptionalMacroUserTeamExtractorV2<MemberTeamRole, Svc, Auth>,
     Json(request): Json<TaskSimilaritySearchRequest>,
-) -> Result<Json<TaskSimilaritySearchResponse>, DocumentError> {
+) -> Result<Json<TaskSimilaritySearchResponse>, SimilaritySearchError> {
     // Search the user's whole team, not just their own tasks: a duplicate is a
     // duplicate no matter which teammate filed it. Users without a team fall
     // back to owner-only scope.
@@ -226,24 +253,24 @@ pub fn spawn_task_duplicate_detection(
     });
 }
 
-/// Maps similarity-search outcomes for the HTTP handler. Embedding, rerank, and
-/// vector-search failures are treated as an unavailable dependency and return an
-/// empty result set so the composer can continue without configured API keys.
+/// Maps similarity-search outcomes for the HTTP handler. Missing or misconfigured
+/// embedding/rerank dependencies return [`SimilaritySearchError::NotImplemented`]
+/// (HTTP 501); persistence failures stay on the `DocumentError` path (HTTP 500).
 fn map_similarity_search_result(
     result: Result<Vec<TaskSimilarityResult>, TaskDedupError>,
-) -> Result<Json<TaskSimilaritySearchResponse>, DocumentError> {
+) -> Result<Json<TaskSimilaritySearchResponse>, SimilaritySearchError> {
     match result {
         Ok(results) => Ok(Json(TaskSimilaritySearchResponse { results })),
         Err(TaskDedupError::Dependency(error)) => {
             tracing::warn!(
                 error=?error,
-                "task similarity search skipped; embedding/rerank dependency unavailable"
+                "task similarity search disabled; embedding/rerank dependency unavailable"
             );
-            Ok(Json(TaskSimilaritySearchResponse {
-                results: Vec::new(),
-            }))
+            Err(SimilaritySearchError::NotImplemented(
+                "task similarity search is disabled: embedding/rerank dependency not configured",
+            ))
         }
-        Err(error) => Err(task_dedup_error(error)),
+        Err(error) => Err(SimilaritySearchError::Document(task_dedup_error(error))),
     }
 }
 
@@ -263,12 +290,18 @@ mod tests {
     use anyhow::anyhow;
 
     #[test]
-    fn similarity_search_dependency_returns_empty_results() {
-        let response = map_similarity_search_result(Err(TaskDedupError::Dependency(anyhow!(
+    fn similarity_search_dependency_returns_not_implemented() {
+        let error = map_similarity_search_result(Err(TaskDedupError::Dependency(anyhow!(
             "invalid_api_key"
-        ))))
-        .expect("dependency errors should not fail the request");
-        assert!(response.0.results.is_empty());
+        ))));
+        assert!(matches!(
+            &error,
+            Err(SimilaritySearchError::NotImplemented(_))
+        ));
+        assert_eq!(
+            error.unwrap_err().into_response().status(),
+            StatusCode::NOT_IMPLEMENTED
+        );
     }
 
     #[test]
@@ -276,6 +309,19 @@ mod tests {
         let error = map_similarity_search_result(Err(TaskDedupError::Storage(
             rootcause::report!("connection refused").into_dynamic(),
         )));
-        assert!(matches!(error, Err(DocumentError::Internal(_))));
+        assert!(matches!(
+            &error,
+            Err(SimilaritySearchError::Document(DocumentError::Internal(_)))
+        ));
+        assert_eq!(
+            error.unwrap_err().into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    #[test]
+    fn similarity_search_ok_returns_results() {
+        let response = map_similarity_search_result(Ok(Vec::new())).expect("ok");
+        assert!(response.0.results.is_empty());
     }
 }
