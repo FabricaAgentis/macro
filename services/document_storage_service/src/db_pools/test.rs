@@ -14,6 +14,7 @@ fn dev_primary_keeps_two_to_twenty_connections_per_task() {
 
     assert_eq!((primary.min_connections, primary.max_connections), (2, 20));
     assert_eq!(primary.acquire_timeout, Duration::from_secs(30));
+    assert_eq!(primary.idle_timeout, Duration::from_secs(60));
 }
 
 #[test]
@@ -25,6 +26,26 @@ fn dev_reader_keeps_two_to_twenty_connections_per_task() {
         (2, 20)
     );
     assert_eq!(readonly.acquire_timeout, Duration::from_secs(30));
+    assert_eq!(readonly.idle_timeout, Duration::from_secs(60));
+}
+
+#[test]
+fn local_primary_keeps_two_to_fifteen_connections_per_task() {
+    let primary = primary_limits(Environment::Local);
+
+    assert_eq!((primary.min_connections, primary.max_connections), (2, 15));
+    assert_eq!(primary.idle_timeout, Duration::from_secs(60));
+}
+
+#[test]
+fn local_reader_keeps_one_to_fifteen_connections_per_task() {
+    let readonly = readonly_limits(Environment::Local);
+
+    assert_eq!(
+        (readonly.min_connections, readonly.max_connections),
+        (1, 15)
+    );
+    assert_eq!(readonly.idle_timeout, Duration::from_secs(60));
 }
 
 #[test]

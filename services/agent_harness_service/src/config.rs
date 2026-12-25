@@ -93,7 +93,7 @@ pub struct Config {
     /// Workers AI token paired with the account ID.
     pub cloudflare_api_token: universal_input::outbound::clairic::CloudflareApiToken,
     /// Shared pool for sessions, chat, integrations, and routine workers.
-    #[macro_config_default(30)]
+    #[macro_config_default(15)]
     pub database_max_connections: u32,
     /// FusionAuth API origin used by the public MCP OAuth broker.
     pub fusionauth_base_url: FusionauthBaseUrl,

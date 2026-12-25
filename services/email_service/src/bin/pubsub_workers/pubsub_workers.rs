@@ -18,7 +18,9 @@ use models_email::email::service::pubsub::LinkManagerLane;
 use notification::domain::service::SqsNotificationIngress;
 use notification::outbound::queue::SqsQueue;
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use std::str::FromStr;
+
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use static_file_service_client::StaticFileServiceClient;
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,21 +76,29 @@ async fn main() -> anyhow::Result<()> {
     {
         Environment::Production => (3, 25),
         Environment::Develop => (1, 30),
-        Environment::Local => (1, 50),
+        Environment::Local => (1, 10),
+    };
+
+    let db_connect_options = || {
+        PgConnectOptions::from_str(config.macro_db_url.as_ref())
+            .context("could not parse db url")
+            .map(|options| options.application_name("email_pubsub_workers"))
     };
 
     // all non-backfill workers share a connection pool
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(&config.macro_db_url)
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(db_connect_options()?)
         .await
         .context("could not connect to db")?;
 
     let db_backfill = PgPoolOptions::new()
         .min_connections(min_connections_backfill)
         .max_connections(max_connections_backfill)
-        .connect(&config.macro_db_url)
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(db_connect_options()?)
         .await
         .context("could not connect to backfill db")?;
 

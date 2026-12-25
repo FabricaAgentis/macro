@@ -34,6 +34,7 @@ pub(crate) struct PoolLimits {
     pub(crate) max_connections: u32,
     /// How long a caller waits for a connection before its query fails.
     pub(crate) acquire_timeout: Duration,
+    pub(crate) idle_timeout: Duration,
 }
 
 /// Postgres shows this on each of the service's sessions, so a database's
@@ -42,6 +43,7 @@ const APPLICATION_NAME: &str = "document_storage_service";
 
 /// sqlx's default, written out.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(30);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(crate) fn connect_options(database_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(PgConnectOptions::from_str(database_url)?.application_name(APPLICATION_NAME))
@@ -57,13 +59,14 @@ pub(crate) fn primary_limits(environment: Environment) -> PoolLimits {
         // The email follow-up lock pool in `server.rs` adds up to 16 a task.
         // At 100 a task it reached 330-435 sessions and ran out of memory.
         Environment::Develop => (2, 20),
-        Environment::Local => (15, 50),
+        Environment::Local => (2, 15),
     };
 
     PoolLimits {
         min_connections,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout: IDLE_TIMEOUT,
     }
 }
 
@@ -74,13 +77,14 @@ pub(crate) fn readonly_limits(environment: Environment) -> PoolLimits {
         Environment::Production => (10, 50),
         // 3 tasks hold at most 60 sessions, 6 tasks in a rolling deployment 120.
         Environment::Develop => (2, 20),
-        Environment::Local => (15, 50),
+        Environment::Local => (1, 15),
     };
 
     PoolLimits {
         min_connections,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout: IDLE_TIMEOUT,
     }
 }
 
@@ -103,6 +107,7 @@ pub(crate) fn sync_stream_limits(environment: Environment) -> PoolLimits {
         min_connections: 0,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout: IDLE_TIMEOUT,
     }
 }
 

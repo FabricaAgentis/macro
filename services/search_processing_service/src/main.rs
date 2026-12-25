@@ -1,5 +1,5 @@
 #![recursion_limit = "256"]
-use std::{sync::Arc, time::Duration};
+use std::{str::FromStr, sync::Arc, time::Duration};
 
 #[cfg(feature = "processing")]
 use crate::inbound::kafka_consumer::{
@@ -36,7 +36,7 @@ use opensearch_client::OpensearchClient;
 #[cfg(all(feature = "pdf", not(feature = "no_pdf")))]
 use rust_embed::RustEmbed;
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 #[cfg(feature = "processing")]
 use tokio_retry::{Retry, strategy::FixedInterval};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
@@ -98,10 +98,21 @@ pub type DeletedChatMessageRepair = domain::chat_message_repair::DeletedChatMess
 /// dev cannot reach the VPC-gated read replica).
 async fn resolve_readonly_pool(read_only_db_url: DatabaseUrlReadonly) -> Option<PgPool> {
     if let Some(url) = read_only_db_url.value() {
+        let connect_options = match PgConnectOptions::from_str(url) {
+            Ok(options) => options.application_name("search_processing_service"),
+            Err(error) => {
+                tracing::warn!(
+                    error=?error,
+                    "could not parse readonly macrodb url; backfills will use primary"
+                );
+                return None;
+            }
+        };
         match PgPoolOptions::new()
             .min_connections(1)
             .max_connections(10)
-            .connect(url)
+            .idle_timeout(Duration::from_secs(60))
+            .connect_with(connect_options)
             .await
         {
             Ok(pool) => Some(pool),
@@ -208,7 +219,11 @@ async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(config.database_url.as_ref())
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(config.database_url.as_ref())?
+                .application_name("search_processing_service"),
+        )
         .await
         .context("could not connect to db")?;
 

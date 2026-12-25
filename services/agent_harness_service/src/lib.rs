@@ -58,7 +58,7 @@ mod test;
 #[cfg(test)]
 mod test_spans;
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{future::Future, pin::Pin, str::FromStr, sync::Arc, time::Duration};
 
 use agent_changes::domain::pull_request::PullRequestChanges;
 use agent_changes::domain::service::{AgentChangesService, CaptureOnTurnEnd};
@@ -190,7 +190,7 @@ use model_providers::{
 use permission_policy::PgPermissionPolicySource;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message as _};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio_retry::{Retry, strategy::FixedInterval};
 use tracing::Instrument as _;
 
@@ -301,7 +301,11 @@ pub async fn run() -> anyhow::Result<()> {
     let pool = PgPoolOptions::new()
         .min_connections(1)
         .max_connections(config.database_max_connections)
-        .connect(config.database_url.as_ref())
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(config.database_url.as_ref())?
+                .application_name("agent_harness_service"),
+        )
         .await
         .context("failed to connect to macrodb")?;
 

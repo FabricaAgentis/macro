@@ -248,6 +248,7 @@ async fn run_server() -> anyhow::Result<()> {
         .min_connections(primary_limits.min_connections)
         .max_connections(primary_limits.max_connections)
         .acquire_timeout(primary_limits.acquire_timeout)
+        .idle_timeout(primary_limits.idle_timeout)
         .connect_with(
             db_pools::connect_options(&config.database_url).context("could not parse db url")?,
         )
@@ -267,6 +268,7 @@ async fn run_server() -> anyhow::Result<()> {
             .min_connections(readonly_limits.min_connections)
             .max_connections(readonly_limits.max_connections)
             .acquire_timeout(readonly_limits.acquire_timeout)
+            .idle_timeout(readonly_limits.idle_timeout)
             .connect_with(db_pools::connect_options(&config.database_url_readonly)?)
             .await
     };
@@ -294,6 +296,7 @@ async fn run_server() -> anyhow::Result<()> {
         .min_connections(sync_stream_limits.min_connections)
         .max_connections(sync_stream_limits.max_connections)
         .acquire_timeout(sync_stream_limits.acquire_timeout)
+        .idle_timeout(sync_stream_limits.idle_timeout)
         .connect_lazy_with(db_pools::sync_stream_connect_options(
             &readonly_db.connect_options(),
         ));

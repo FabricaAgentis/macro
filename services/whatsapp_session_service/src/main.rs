@@ -2,6 +2,7 @@
 #![recursion_limit = "256"]
 //! Composition root of the WhatsApp session service.
 
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -41,7 +42,11 @@ async fn run() -> Result<(), rootcause::Report> {
     let pool = PgPoolOptions::new()
         .max_connections(20)
         .acquire_timeout(Duration::from_secs(10))
-        .connect(config.database_url.as_ref())
+        .idle_timeout(Duration::from_secs(60))
+        .connect_with(
+            PgConnectOptions::from_str(config.database_url.as_ref())?
+                .application_name("whatsapp_session_service"),
+        )
         .await?;
     let lock_options: PgConnectOptions = config.database_url.as_ref().parse()?;
     let dialer: Arc<dyn Dialer> =
