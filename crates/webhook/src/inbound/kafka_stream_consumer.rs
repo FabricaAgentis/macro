@@ -211,6 +211,8 @@ async fn candidate_from<R: WebhookWorkspaceResolver>(
             let team_workspace_ids = user_team_workspace_ids(workspace_resolver, user).await;
             user_stream_candidate(event.event(), team_workspace_ids).map(Some)
         }
+        // Constitor patch: mail goes to webhooks only; the app's own screens already hear of mail.
+        DeclaredMacroEvent::EmailMacroEvent(_) => Ok(None),
         DeclaredMacroEvent::PasswordMacroEvent(event) => {
             password_stream_candidate(event.event()).map(Some)
         }

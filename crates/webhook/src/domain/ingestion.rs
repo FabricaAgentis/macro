@@ -29,6 +29,7 @@ use macro_user_id::user_id::MacroUserIdStr;
 use messages::domain::models::MessageParent;
 use messages::outbound::broker::MessageTopicEvent;
 use password_events::PasswordTopicEvent;
+use email::domain::events::EmailTopicEvent;
 use std::future::Future;
 use std::sync::Arc;
 use tracing::Instrument as _;
@@ -42,6 +43,7 @@ const USER_ENTITY_TYPE: &str = "user";
 const WEBHOOK_ENTITY_TYPE: &str = "webhook";
 const AGENT_SESSION_ENTITY_TYPE: &str = "agent_session";
 const PASSWORD_ITEM_ENTITY_TYPE: &str = "password_item";
+const EMAIL_THREAD_ENTITY_TYPE: &str = "email_thread";
 
 /// Webhook event ingestion error.
 #[derive(Debug, thiserror::Error)]
@@ -144,6 +146,12 @@ pub trait WebhookEventIngestionService: Clone + Send + Sync + 'static {
     fn ingest_user_event(
         &self,
         event: Event<UserTopicEvent>,
+    ) -> impl Future<Output = Result<(), WebhookEventIngestionError>> + Send;
+
+    /// Ingest one `macro.email` event envelope.
+    fn ingest_email_event(
+        &self,
+        event: Event<EmailTopicEvent>,
     ) -> impl Future<Output = Result<(), WebhookEventIngestionError>> + Send;
 
     /// Ingest one `macro.passwords` event envelope.
@@ -455,6 +463,39 @@ pub(crate) fn normalized_password_event(
         ),
         recipient,
     ))
+}
+
+/// Constitor patch: a received mail becomes `email.message_received` for the mailbox owner only, with
+/// ids and nothing of the mail itself; the subscriber reads it with its own rights. Spam, trash and every
+/// other mail event give nothing.
+pub(crate) fn normalized_email_event(
+    event: &Event<EmailTopicEvent>,
+) -> Result<Option<(NormalizedWebhookEvent, MacroUserIdStr<'static>)>, WebhookEventIngestionError> {
+    let EmailTopicEvent::MessageReceived(metadata) = &event.event else {
+        return Ok(None);
+    };
+    if metadata.is_spam_or_trash {
+        return Ok(None);
+    }
+    let mut broker_envelope = serde_json::to_value(event)?;
+    broker_envelope["metadata"] = serde_json::json!({
+        "linkId": metadata.link_id,
+        "threadId": metadata.thread_id,
+        "messageId": metadata.message_id,
+        "isNewThread": metadata.is_new_thread,
+        "receivedAt": metadata.received_at,
+    });
+    Ok(Some((
+        normalized_event(
+            event.event_id,
+            event.schema_version,
+            "email.message_received",
+            EMAIL_THREAD_ENTITY_TYPE,
+            &metadata.thread_id.to_string(),
+            broker_envelope,
+        ),
+        metadata.owner.clone(),
+    )))
 }
 
 /// Normalize one message fact.
@@ -865,6 +906,18 @@ where
     }
 
     #[tracing::instrument(skip_all, fields(event_id = %event.event_id), err)]
+    async fn ingest_email_event(
+        &self,
+        event: Event<EmailTopicEvent>,
+    ) -> Result<(), WebhookEventIngestionError> {
+        let Some((normalized, owner)) = normalized_email_event(&event)? else {
+            return Ok(());
+        };
+        // Only the owner's personal workspace receives it, never a team's.
+        self.match_and_enqueue(normalized, vec![owner.as_ref().to_string()])
+            .await
+    }
+
     async fn ingest_password_event(
         &self,
         event: Event<PasswordTopicEvent>,

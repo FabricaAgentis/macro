@@ -2170,3 +2170,41 @@ async fn a_resolved_password_request_reaches_only_the_requesting_agent() {
             .is_none()
     );
 }
+
+#[test]
+fn a_received_mail_goes_to_its_owner_with_ids_only() {
+    use email::domain::events::{EmailTopicEvent, MessageReceivedMetadata};
+
+    let metadata = |is_spam_or_trash| MessageReceivedMetadata {
+        link_id: uuid::Uuid::from_u128(1),
+        owner: macro_user_id::user_id::MacroUserIdStr::try_from("macro|owner@example.test".to_owned())
+            .expect("a user id"),
+        message_id: uuid::Uuid::from_u128(2),
+        provider_message_id: "provider-message".to_owned(),
+        thread_id: uuid::Uuid::from_u128(3),
+        provider_thread_id: "provider-thread".to_owned(),
+        is_new_thread: true,
+        subject: Some("secret subject".to_owned()),
+        from_email: Some("sender@example.test".to_owned()),
+        from_name: Some("Sender".to_owned()),
+        to_emails: vec!["owner@example.test".to_owned()],
+        attachment_count: 1,
+        is_spam_or_trash,
+        received_at: None,
+        labels_gained: Vec::new(),
+    };
+    let event = |is_spam_or_trash| {
+        macro_event_broker::Event::new(EmailTopicEvent::MessageReceived(metadata(is_spam_or_trash)))
+    };
+
+    let (normalized, owner) = super::normalized_email_event(&event(false))
+        .expect("normalizes")
+        .expect("a received mail is delivered");
+    assert_eq!(owner.as_ref(), "macro|owner@example.test");
+    assert_eq!(normalized.event_name, "email.message_received");
+    let sent = normalized.broker_envelope.to_string();
+    for private in ["secret subject", "sender@example.test", "owner@example.test", "provider-"] {
+        assert!(!sent.contains(private), "{private} must not leave");
+    }
+    assert!(super::normalized_email_event(&event(true)).expect("normalizes").is_none());
+}

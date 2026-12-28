@@ -188,6 +188,13 @@ impl FlakyIngestionService {
 }
 
 impl WebhookEventIngestionService for FlakyIngestionService {
+    async fn ingest_email_event(
+        &self,
+        _event: Event<email::domain::events::EmailTopicEvent>,
+    ) -> Result<(), WebhookEventIngestionError> {
+        Ok(())
+    }
+
     async fn ingest_call_notification_event(
         &self,
         _event: macro_event_broker::Event<call::domain::notification_events::CallNotificationEvent>,
