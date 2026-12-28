@@ -277,7 +277,7 @@ fn transport_failure_details(
     error: &reqwest::Error,
 ) -> WebhookHttpOutcomeDetails {
     let (error_kind, error_message) = if error.is_timeout() {
-        ("timeout", "webhook delivery timed out after 5 seconds")
+        ("timeout", "webhook delivery timed out after 35 seconds")
     } else if error.is_builder() {
         (
             "request_configuration",

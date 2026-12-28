@@ -20,7 +20,9 @@ use reqwest::{
 use std::{str::FromStr, sync::Arc, time::Duration};
 
 const EVENT_NAME: &str = "webhook.validation.test";
-pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+// Constitor patch: the agent server answers a trigger after about 30 seconds (patch register).
+pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(35);
+const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Reqwest-backed implementation of [`WebhookValidationClient`].
 #[derive(Clone)]
@@ -117,7 +119,7 @@ impl WebhookValidationClient for ReqwestWebhookValidationClient {
         let response = match request.body(body).send().await {
             Ok(response) => response,
             Err(error) if error.is_timeout() => {
-                return Ok(failure(None, "validation timed out after 5 seconds"));
+                return Ok(failure(None, "validation timed out after 35 seconds"));
             }
             Err(_) => return Ok(failure(None, "webhook endpoint could not be reached")),
         };
@@ -193,7 +195,7 @@ pub(super) async fn validate_resolved_endpoint_url(
         EndpointValidationError::InvalidConfiguration("webhook endpoint URL host is invalid")
     })?;
 
-    let resolved = match tokio::time::timeout(REQUEST_TIMEOUT, resolver.resolve(name)).await {
+    let resolved = match tokio::time::timeout(RESOLVE_TIMEOUT, resolver.resolve(name)).await {
         Ok(Ok(resolved)) => resolved,
         Ok(Err(_)) => {
             return Err(EndpointValidationError::ResolutionFailure(

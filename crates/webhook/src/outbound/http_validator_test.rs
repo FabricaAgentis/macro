@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn uses_five_second_request_timeout() {
-    assert_eq!(REQUEST_TIMEOUT, Duration::from_secs(5));
+    assert_eq!(REQUEST_TIMEOUT, Duration::from_secs(35));
 }
 
 #[test]
