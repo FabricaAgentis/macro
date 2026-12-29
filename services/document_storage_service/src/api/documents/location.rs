@@ -128,26 +128,50 @@ async fn sign_document_key(
         }
     }
 
-    let signed_options = get_cloudfront_signed_options(
-        &state
-            .config
-            .document_storage_service_cloudfront_signer_public_key_id,
-        state
-            .config
-            .document_storage_service_cloudfront_signer_private_key
-            .as_ref(),
-        state
-            .config
-            .document_storage_service_presigned_url_expiry_seconds,
-    )?;
+    let distribution_url = state
+        .config
+        .document_storage_service_cloudfront_distribution_url
+        .value()
+        .map(str::trim)
+        .filter(|url| !url.is_empty());
 
-    let signed_url = get_presigned_url(
-        &state
-            .config
-            .document_storage_service_cloudfront_distribution_url,
-        &document_key_url_path(key),
-        &signed_options,
-    )?;
+    let signed_url = if let Some(distribution_url) = distribution_url {
+        let signed_options = get_cloudfront_signed_options(
+            state
+                .config
+                .document_storage_service_cloudfront_signer_public_key_id
+                .value()
+                .unwrap_or_default(),
+            state
+                .config
+                .document_storage_service_cloudfront_signer_private_key
+                .0
+                .as_ref()
+                .map(|secret| secret.as_ref())
+                .unwrap_or_default(),
+            state
+                .config
+                .document_storage_service_presigned_url_expiry_seconds,
+        )?;
+
+        get_presigned_url(
+            distribution_url,
+            &document_key_url_path(key),
+            &signed_options,
+        )?
+    } else {
+        state
+            .s3_client
+            .get_document_presigned_url(
+                key,
+                std::time::Duration::from_secs(
+                    state
+                        .config
+                        .document_storage_service_presigned_url_expiry_seconds,
+                ),
+            )
+            .await?
+    };
 
     Ok(LocationResponseData::PresignedUrl(signed_url))
 }
@@ -219,40 +243,68 @@ async fn get_docx_urls(
     };
     tracing::debug!(elapsed = ?start_shas.elapsed(), "got document shas");
 
-    let signed_options = get_cloudfront_signed_options(
-        &state
-            .config
-            .document_storage_service_cloudfront_signer_public_key_id,
-        state
-            .config
-            .document_storage_service_cloudfront_signer_private_key
-            .as_ref(),
-        state
-            .config
-            .document_storage_service_presigned_url_expiry_seconds,
-    )?;
-
-    let cloudfront_distribution_url = state
+    let distribution_url = state
         .config
         .document_storage_service_cloudfront_distribution_url
-        .as_ref();
+        .value()
+        .map(str::trim)
+        .filter(|url| !url.is_empty());
 
     let start_presigned_urls = std::time::Instant::now();
-    let presigned_urls: Vec<PresignedUrl> = shas
-        .par_iter()
-        .filter_map(|sha| {
-            match get_presigned_url(cloudfront_distribution_url, sha, &signed_options) {
-                Ok(url) => Some(PresignedUrl {
+    let presigned_urls: Vec<PresignedUrl> = if let Some(cloudfront_distribution_url) =
+        distribution_url
+    {
+        let signed_options = get_cloudfront_signed_options(
+            state
+                .config
+                .document_storage_service_cloudfront_signer_public_key_id
+                .value()
+                .unwrap_or_default(),
+            state
+                .config
+                .document_storage_service_cloudfront_signer_private_key
+                .0
+                .as_ref()
+                .map(|secret| secret.as_ref())
+                .unwrap_or_default(),
+            state
+                .config
+                .document_storage_service_presigned_url_expiry_seconds,
+        )?;
+        shas.par_iter()
+            .filter_map(|sha| {
+                match get_presigned_url(cloudfront_distribution_url, sha, &signed_options) {
+                    Ok(url) => Some(PresignedUrl {
+                        presigned_url: url,
+                        sha: sha.to_string(),
+                    }),
+                    Err(e) => {
+                        tracing::error!(error=?e, sha=?sha, "unable to generate presigned url");
+                        None
+                    }
+                }
+            })
+            .collect()
+    } else {
+        let expiry = std::time::Duration::from_secs(
+            state
+                .config
+                .document_storage_service_presigned_url_expiry_seconds,
+        );
+        let mut urls = Vec::with_capacity(shas.len());
+        for sha in &shas {
+            match state.s3_client.get_document_presigned_url(sha, expiry).await {
+                Ok(url) => urls.push(PresignedUrl {
                     presigned_url: url,
                     sha: sha.to_string(),
                 }),
                 Err(e) => {
                     tracing::error!(error=?e, sha=?sha, "unable to generate presigned url");
-                    None
                 }
             }
-        })
-        .collect();
+        }
+        urls
+    };
 
     if shas.len() != presigned_urls.len() {
         anyhow::bail!("unable to generate presigned urls");

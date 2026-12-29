@@ -41,6 +41,16 @@ pub(in crate::service::s3) async fn get_presigned_url(
     bucket: &str,
     key: &str,
 ) -> anyhow::Result<String> {
+    get_presigned_url_with_expiry(client, bucket, key, EXPIRY).await
+}
+
+/// Generates a presigned GET URL with a caller-specified expiry duration.
+pub(in crate::service::s3) async fn get_presigned_url_with_expiry(
+    client: &s3::Client,
+    bucket: &str,
+    key: &str,
+    expires_in: Duration,
+) -> anyhow::Result<String> {
     if cfg!(feature = "local") {
         return Ok("fake".to_string());
     }
@@ -48,7 +58,7 @@ pub(in crate::service::s3) async fn get_presigned_url(
         .get_object()
         .bucket(bucket)
         .key(key)
-        .presigned(PresigningConfig::expires_in(EXPIRY)?)
+        .presigned(PresigningConfig::expires_in(expires_in)?)
         .await?;
     Ok(macro_aws_config::transform_aws_url(presigned.uri()))
 }

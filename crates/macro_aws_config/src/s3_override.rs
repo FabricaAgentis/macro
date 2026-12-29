@@ -36,11 +36,24 @@ maybe_env_var! {
     struct MacroS3ForcePathStyle;
 }
 
+maybe_env_var! {
+    /// Standard AWS region fallback when `MACRO_S3_REGION` is unset.
+    struct AwsRegion;
+}
+
+maybe_env_var! {
+    /// Legacy standard AWS region fallback when `MACRO_S3_REGION` and `AWS_REGION` are unset.
+    struct AwsDefaultRegion;
+}
+
 /// How the S3 client should obtain credentials.
 #[derive(Clone, PartialEq, Eq)]
 pub enum S3CredentialSource {
     /// The shared AWS config, which uses test credentials when `LOCAL_AWS_URL` is set.
     Shared,
+    /// The standard AWS SDK environment / credential provider chain
+    /// (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, profiles, roles, etc.).
+    DefaultChain,
     /// The access key pair from `MACRO_S3_ACCESS_KEY_ID` and `MACRO_S3_SECRET_ACCESS_KEY`.
     Static {
         /// Access key id.
@@ -54,6 +67,7 @@ impl fmt::Debug for S3CredentialSource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Shared => formatter.write_str("Shared"),
+            Self::DefaultChain => formatter.write_str("DefaultChain"),
             Self::Static { .. } => formatter.write_str("Static { <redacted> }"),
         }
     }
@@ -102,6 +116,10 @@ pub struct S3Env {
     pub secret_access_key: Option<String>,
     /// `MACRO_S3_FORCE_PATH_STYLE`.
     pub force_path_style: Option<String>,
+    /// `AWS_REGION` fallback when `MACRO_S3_REGION` is unset.
+    pub aws_region: Option<String>,
+    /// `AWS_DEFAULT_REGION` fallback when `MACRO_S3_REGION` and `AWS_REGION` are unset.
+    pub aws_default_region: Option<String>,
 }
 
 /// Why an external S3 endpoint could not be selected.
@@ -140,9 +158,14 @@ impl fmt::Display for S3ConfigError {
 
 impl std::error::Error for S3ConfigError {}
 
+/// Returns the configured external S3 endpoint URL (`MACRO_S3_ENDPOINT_URL`), if non-empty.
+pub fn external_s3_endpoint_url() -> Option<String> {
+    MacroS3EndpointUrl::new().and_then(|value| nonempty(Some(value.as_ref())))
+}
+
 /// Whether `MACRO_S3_ENDPOINT_URL` is set to a non-empty value.
 pub fn external_s3_configured() -> bool {
-    MacroS3EndpointUrl::new().is_some_and(|value| !value.as_ref().trim().is_empty())
+    external_s3_endpoint_url().is_some()
 }
 
 /// Read the S3 override and the shared local URL from the process environment.
@@ -154,10 +177,20 @@ pub fn s3_env_from_process() -> S3Env {
         access_key_id: MacroS3AccessKeyId::new().map(|value| value.as_ref().to_owned()),
         secret_access_key: MacroS3SecretAccessKey::new().map(|value| value.as_ref().to_owned()),
         force_path_style: MacroS3ForcePathStyle::new().map(|value| value.as_ref().to_owned()),
+        aws_region: AwsRegion::new().map(|value| value.as_ref().to_owned()),
+        aws_default_region: AwsDefaultRegion::new().map(|value| value.as_ref().to_owned()),
     }
 }
 
 /// Choose S3 settings. An unset endpoint leaves the shared AWS config unchanged.
+///
+/// When `MACRO_S3_ENDPOINT_URL` is set:
+/// - Region comes from `MACRO_S3_REGION`, falling back to `AWS_REGION` or `AWS_DEFAULT_REGION`.
+/// - If both `MACRO_S3_ACCESS_KEY_ID` and `MACRO_S3_SECRET_ACCESS_KEY` are set, static
+///   credentials are used. If neither is set, the standard AWS credential provider chain is
+///   used. Setting only one of the pair is rejected as a configuration error.
+/// - Path-style addressing defaults to `true` and can be overridden via
+///   `MACRO_S3_FORCE_PATH_STYLE`.
 pub fn select_s3_client(env: &S3Env) -> Result<S3ClientSelection, S3ConfigError> {
     let local_aws_url = nonempty(env.local_aws_url.as_deref());
     let Some(endpoint_url) = nonempty(env.endpoint_url.as_deref()) else {
@@ -171,20 +204,38 @@ pub fn select_s3_client(env: &S3Env) -> Result<S3ClientSelection, S3ConfigError>
         });
     };
 
-    let region = required("MACRO_S3_REGION", env.region.as_deref())?;
-    let access_key_id = required("MACRO_S3_ACCESS_KEY_ID", env.access_key_id.as_deref())?;
-    let secret_access_key = required(
-        "MACRO_S3_SECRET_ACCESS_KEY",
-        env.secret_access_key.as_deref(),
-    )?;
+    let region = nonempty(env.region.as_deref())
+        .or_else(|| nonempty(env.aws_region.as_deref()))
+        .or_else(|| nonempty(env.aws_default_region.as_deref()))
+        .ok_or(S3ConfigError::Missing {
+            name: "MACRO_S3_REGION (or AWS_REGION)",
+        })?;
+
+    let credentials = match (
+        nonempty(env.access_key_id.as_deref()),
+        nonempty(env.secret_access_key.as_deref()),
+    ) {
+        (Some(access_key_id), Some(secret_access_key)) => S3CredentialSource::Static {
+            access_key_id,
+            secret_access_key,
+        },
+        (None, None) => S3CredentialSource::DefaultChain,
+        (Some(_), None) => {
+            return Err(S3ConfigError::Missing {
+                name: "MACRO_S3_SECRET_ACCESS_KEY",
+            });
+        }
+        (None, Some(_)) => {
+            return Err(S3ConfigError::Missing {
+                name: "MACRO_S3_ACCESS_KEY_ID",
+            });
+        }
+    };
 
     Ok(S3ClientSelection {
         endpoint_url: Some(endpoint_url),
         region,
-        credentials: S3CredentialSource::Static {
-            access_key_id,
-            secret_access_key,
-        },
+        credentials,
         force_path_style: parse_force_path_style(env.force_path_style.as_deref())?,
         rewrite_presigned_urls: false,
     })
@@ -207,10 +258,6 @@ pub(crate) fn rewrite_presigned_url(
 /// `LOCAL_AWS_URL` still selects the endpoint for every non-S3 client.
 pub fn shared_aws_uses_local_endpoint(local_aws_url: Option<&str>) -> bool {
     nonempty(local_aws_url).is_some()
-}
-
-fn required(name: &'static str, value: Option<&str>) -> Result<String, S3ConfigError> {
-    nonempty(value).ok_or(S3ConfigError::Missing { name })
 }
 
 fn nonempty(value: Option<&str>) -> Option<String> {
@@ -245,6 +292,8 @@ mod tests {
             access_key_id: Some("access-key".to_owned()),
             secret_access_key: Some("secret-key".to_owned()),
             force_path_style: None,
+            aws_region: None,
+            aws_default_region: None,
         }
     }
 
@@ -303,17 +352,56 @@ mod tests {
     }
 
     #[test]
-    fn external_endpoint_requires_region_and_both_keys() {
-        for field in ["region", "access_key_id", "secret_access_key"] {
-            let mut env = external_env();
-            match field {
-                "region" => env.region = None,
-                "access_key_id" => env.access_key_id = Some(" ".to_owned()),
-                "secret_access_key" => env.secret_access_key = None,
-                _ => unreachable!(),
-            }
-            assert!(select_s3_client(&env).is_err(), "{field}");
-        }
+    fn external_endpoint_uses_default_credential_chain_and_aws_region_fallback() {
+        let env = S3Env {
+            local_aws_url: None,
+            endpoint_url: Some("https://s3.example.test".to_owned()),
+            region: None,
+            access_key_id: None,
+            secret_access_key: None,
+            force_path_style: None,
+            aws_region: Some("eu-west-1".to_owned()),
+            aws_default_region: None,
+        };
+        let selection = select_s3_client(&env).unwrap();
+        assert_eq!(selection.endpoint_url.as_deref(), Some("https://s3.example.test"));
+        assert_eq!(selection.region, "eu-west-1");
+        assert_eq!(selection.credentials, S3CredentialSource::DefaultChain);
+        assert!(selection.force_path_style);
+        assert!(!selection.rewrite_presigned_urls);
+        assert!(!shared_aws_uses_local_endpoint(env.local_aws_url.as_deref()));
+
+        let env_default_region = S3Env {
+            aws_region: None,
+            aws_default_region: Some("eu-central-1".to_owned()),
+            ..env
+        };
+        assert_eq!(select_s3_client(&env_default_region).unwrap().region, "eu-central-1");
+    }
+
+    #[test]
+    fn external_endpoint_requires_region_and_rejects_half_configured_static_keys() {
+        let mut missing_region = external_env();
+        missing_region.region = None;
+        assert!(select_s3_client(&missing_region).is_err());
+
+        let mut missing_access = external_env();
+        missing_access.access_key_id = Some(" ".to_owned());
+        assert_eq!(
+            select_s3_client(&missing_access),
+            Err(S3ConfigError::Missing {
+                name: "MACRO_S3_ACCESS_KEY_ID"
+            })
+        );
+
+        let mut missing_secret = external_env();
+        missing_secret.secret_access_key = None;
+        assert_eq!(
+            select_s3_client(&missing_secret),
+            Err(S3ConfigError::Missing {
+                name: "MACRO_S3_SECRET_ACCESS_KEY"
+            })
+        );
     }
 
     #[test]

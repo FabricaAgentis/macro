@@ -51,6 +51,7 @@ mod code_check_infra;
 pub mod composite;
 mod connectors_e2e;
 mod constitor_storage_services;
+mod constitor_storage_tests;
 mod deploy_ai_editing_worker;
 mod deploy_all_services;
 mod deploy_analytics_proxy_dev;
@@ -183,6 +184,11 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "connectors_e2e",
         file_name: "connectors_e2e.yml",
         render_yaml: || render_gh_workflow(connectors_e2e::connectors_e2e)(),
+    },
+    WorkflowFile {
+        slug: "constitor_storage_tests",
+        file_name: "constitor-storage-tests.yml",
+        render_yaml: || render_gh_workflow(constitor_storage_tests::constitor_storage_tests)(),
     },
     WorkflowFile {
         slug: "captcha_vision_lab",

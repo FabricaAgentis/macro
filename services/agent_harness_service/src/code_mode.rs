@@ -365,7 +365,7 @@ pub(crate) fn trace_headers() -> BTreeMap<String, String> {
         .collect()
 }
 
-macro_env_var::env_var! { struct DocumentStorageServiceCloudfrontDistributionUrl; }
+macro_env_var::maybe_env_var! { struct DocumentStorageServiceCloudfrontDistributionUrl; }
 
 /// A host code mode's SDK reaches, named as the SDK names it. The test
 /// `every_sdk_host_holds_a_scoped_credential_to_its_scope` says how each
@@ -400,9 +400,15 @@ impl SdkHost {
     fn url(self) -> anyhow::Result<String> {
         use macro_service_urls::*;
         Ok(match self {
-            Self::DocumentContent => {
-                DocumentStorageServiceCloudfrontDistributionUrl::new()?.to_string()
-            }
+            Self::DocumentContent => DocumentStorageServiceCloudfrontDistributionUrl::new()
+                .map(|url| url.as_ref().trim().to_owned())
+                .filter(|url| !url.is_empty())
+                .or_else(macro_aws_config::external_s3_endpoint_url)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_DISTRIBUTION_URL or MACRO_S3_ENDPOINT_URL must be set"
+                    )
+                })?,
             Self::StaticContent => StaticFilePublicUrl::new()?.to_string(),
             Self::EditingWorker => AiEditingWorkerUrl::new()?.to_string(),
             Self::Storage | Self::Search | Self::Properties => {

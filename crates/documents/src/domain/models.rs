@@ -448,8 +448,11 @@ impl EmailImportRepoOutcome {
 }
 
 /// Configuration for CloudFront presigned URL generation.
+///
+/// When `distribution_url` is empty, document downloads fall back to presigned
+/// S3 GET URLs signed directly by the configured S3 client.
 pub struct CloudFrontConfig {
-    /// The CloudFront distribution URL.
+    /// The CloudFront distribution URL, or empty when CloudFront is not configured.
     pub distribution_url: String,
     /// The public key ID for the CloudFront signer.
     pub signer_public_key_id: String,
@@ -459,6 +462,13 @@ pub struct CloudFrontConfig {
     pub presigned_url_expiry_seconds: u64,
     /// Number of seconds for browser cache expiry (Cache-Control max-age).
     pub browser_cache_expiry_seconds: u64,
+}
+
+impl CloudFrontConfig {
+    /// Returns true when a CloudFront distribution URL is configured.
+    pub fn is_configured(&self) -> bool {
+        !self.distribution_url.trim().is_empty()
+    }
 }
 
 /// Represents a file type update: either set to a specific type or clear to null.
