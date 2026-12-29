@@ -64,9 +64,6 @@ env_var! {
         SyncServiceAuthKey,
         DocumentStorageBucket,
         DocxDocumentUploadBucket,
-        DocumentStorageServiceCloudfrontDistributionUrl,
-        DocumentStorageServiceCloudfrontSignerPublicKeyId,
-        DocumentStorageServiceCloudfrontSignerPrivateKeySecretName,
         DocumentPermissionJwt,
         InternalApiKey,
         KafkaBrokers,
@@ -75,6 +72,9 @@ env_var! {
 
 maybe_env_var! {
     struct ToolContextMaybeEnvVars {
+        DocumentStorageServiceCloudfrontDistributionUrl,
+        DocumentStorageServiceCloudfrontSignerPublicKeyId,
+        DocumentStorageServiceCloudfrontSignerPrivateKeySecretName,
         EnableEmailScheduledQueue,
         EnableGmailOpsQueue,
         EnableNotificationQueue,
@@ -289,16 +289,20 @@ pub async fn build_tool_service_context_from_env(
         .as_ref()
         .to_string();
 
-    let cloudfront_signer_private_key = secretsmanager_client
-        .get_maybe_secret_value(
-            environment,
-            env.document_storage_service_cloudfront_signer_private_key_secret_name
-                .as_ref(),
-        )
-        .await
-        .context("failed to get CloudFront signer private key from secrets manager")?
+    let cloudfront_signer_private_key = match maybe_env
+        .document_storage_service_cloudfront_signer_private_key_secret_name
         .as_ref()
-        .to_string();
+        .and_then(|v| v.value())
+        .filter(|v| !v.trim().is_empty())
+    {
+        Some(secret_name) => secretsmanager_client
+            .get_maybe_secret_value(environment, secret_name)
+            .await
+            .context("failed to get CloudFront signer private key from secrets manager")?
+            .as_ref()
+            .to_string(),
+        None => String::new(),
+    };
 
     let search_client = Arc::new(SearchServiceClient::new(
         env.document_storage_service_auth_key.to_string(),
@@ -371,11 +375,17 @@ pub async fn build_tool_service_context_from_env(
         OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone())));
     let document_repo = PgDocumentRepo::new(pool.clone(), owned_entity_registrar.clone());
     let cloudfront_config = CloudFrontConfig {
-        distribution_url: env
+        distribution_url: maybe_env
             .document_storage_service_cloudfront_distribution_url
+            .as_ref()
+            .and_then(|v| v.value())
+            .unwrap_or_default()
             .to_string(),
-        signer_public_key_id: env
+        signer_public_key_id: maybe_env
             .document_storage_service_cloudfront_signer_public_key_id
+            .as_ref()
+            .and_then(|v| v.value())
+            .unwrap_or_default()
             .to_string(),
         signer_private_key: cloudfront_signer_private_key,
         presigned_url_expiry_seconds: 3600,

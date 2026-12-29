@@ -118,6 +118,17 @@ fn bot_receipt(document_id: &str) -> EntityAccessReceipt<ViewAccessLevel> {
 struct TestUploadUrlPort;
 
 impl PresignedUploadUrlPort for TestUploadUrlPort {
+    async fn get_document_storage_presigned_url(
+        &self,
+        key: &str,
+        expires_in: std::time::Duration,
+    ) -> anyhow::Result<String> {
+        Ok(format!(
+            "https://s3.example.test/doc-storage/{key}?X-Amz-Expires={}&X-Amz-Signature=test",
+            expires_in.as_secs()
+        ))
+    }
+
     async fn delete_object(&self, _key: &str) -> anyhow::Result<()> {
         Ok(())
     }
@@ -2200,6 +2211,17 @@ struct RecordingUploadUrlPort {
 }
 
 impl PresignedUploadUrlPort for RecordingUploadUrlPort {
+    async fn get_document_storage_presigned_url(
+        &self,
+        key: &str,
+        expires_in: std::time::Duration,
+    ) -> anyhow::Result<String> {
+        Ok(format!(
+            "https://s3.example.test/doc-storage/{key}?X-Amz-Expires={}&X-Amz-Signature=test",
+            expires_in.as_secs()
+        ))
+    }
+
     async fn delete_object(&self, key: &str) -> anyhow::Result<()> {
         self.deletions.lock().unwrap().push(key.to_string());
         if self.fail_delete {
@@ -4089,4 +4111,19 @@ async fn appearance_records_team_and_channel_bot_attribution() {
             .await
             .unwrap();
     }
+}
+
+#[tokio::test]
+async fn make_presigned_url_uses_s3_presigned_get_when_cloudfront_is_not_configured() {
+    let mut service = make_test_service(MockDocumentRepo::new());
+    service.cloudfront_config.distribution_url = String::new();
+    service.cloudfront_config.presigned_url_expiry_seconds = 600;
+    let url = service
+        .make_presigned_url("macro|user@example.com/doc-1/1")
+        .await
+        .unwrap();
+    assert_eq!(
+        url,
+        "https://s3.example.test/doc-storage/macro|user@example.com/doc-1/1?X-Amz-Expires=600&X-Amz-Signature=test"
+    );
 }

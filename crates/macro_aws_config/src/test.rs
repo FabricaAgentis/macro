@@ -216,3 +216,36 @@ fn test_transform_leaves_an_endpoint_by_address_alone() {
         input
     );
 }
+
+#[cfg(feature = "s3")]
+#[tokio::test]
+async fn external_s3_client_presigns_path_style_get_url_for_custom_endpoint() {
+    let selection = select_s3_client(&S3Env {
+        local_aws_url: None,
+        endpoint_url: Some("https://s3.example.test".to_owned()),
+        region: Some("eu-west-1".to_owned()),
+        access_key_id: Some("test-access-key".to_owned()),
+        secret_access_key: Some("test-secret-key".to_owned()),
+        force_path_style: Some("true".to_owned()),
+        aws_region: None,
+        aws_default_region: None,
+    })
+    .unwrap();
+    let client = s3_client_from_selection(selection).await;
+    let presigned = client
+        .get_object()
+        .bucket("private-docs")
+        .key("owner/doc-1/1")
+        .presigned(
+            aws_sdk_s3::presigning::PresigningConfig::expires_in(
+                std::time::Duration::from_secs(300),
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    let url = s3_override::rewrite_presigned_url(presigned.uri(), true, false, None);
+    assert!(url.starts_with("https://s3.example.test/private-docs/owner/doc-1/1?"));
+    assert!(url.contains("X-Amz-Signature="));
+    assert!(url.contains("eu-west-1"));
+}

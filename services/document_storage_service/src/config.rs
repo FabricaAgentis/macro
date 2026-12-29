@@ -4,7 +4,7 @@ use entity_registry::NonUserOwners;
 use macro_auth::InternalApiKey;
 pub use macro_env::Environment;
 use macro_env_var::{env_vars, maybe_env_vars};
-use secretsmanager_client::LocalOrRemoteSecret;
+use secretsmanager_client::{LocalOrRemoteSecret, OptionalLocalOrRemoteSecret};
 
 #[cfg(test)]
 mod test;
@@ -23,10 +23,6 @@ env_vars! {
     pub struct DocxDocumentUploadBucket;
     /// S3 bucket holding pull request patches, shared with agent-harness-service.
     pub struct GithubPullRequestPatchBucket;
-    /// Shared CloudFront distribution URL for document content and call recording GET URLs.
-    pub struct DocumentStorageServiceCloudfrontDistributionUrl;
-    /// Shared CloudFront signer public key ID for document content and call recordings.
-    pub struct DocumentStorageServiceCloudfrontSignerPublicKeyId;
     pub struct RedisUri;
     pub struct BulkUploadRequestsTable;
     pub struct UploadStagingBucket;
@@ -96,6 +92,11 @@ maybe_env_vars! {
     pub struct MetaTestEventCode;
     /// PostHog host; defaults to the project's US region.
     pub struct PosthogHost;
+    /// Optional CloudFront distribution URL for document content and call recording GET URLs.
+    /// When unset, downloads use presigned S3 GET URLs directly.
+    pub struct DocumentStorageServiceCloudfrontDistributionUrl;
+    /// Optional CloudFront signer public key ID for document content and call recordings.
+    pub struct DocumentStorageServiceCloudfrontSignerPublicKeyId;
 }
 
 /// The configuration parameters for the application.
@@ -239,9 +240,9 @@ pub struct Config {
     #[macro_config_default(DEFAULT_PRESIGNED_URL_BROWSER_CACHE_EXPIRY_SECONDS)]
     pub document_storage_service_presigned_url_browser_cache_expiry_seconds: u64,
 
-    /// The CloudFront private key shared by document content and call recording URL signing.
+    /// Optional CloudFront private key shared by document content and call recording URL signing.
     pub document_storage_service_cloudfront_signer_private_key:
-        LocalOrRemoteSecret<DocumentStorageServiceCloudfrontSignerPrivateKey>,
+        OptionalLocalOrRemoteSecret<DocumentStorageServiceCloudfrontSignerPrivateKey>,
 
     pub document_permission_jwt: DocumentPermissionJwt,
 

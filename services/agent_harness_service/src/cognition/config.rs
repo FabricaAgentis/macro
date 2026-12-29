@@ -4,7 +4,7 @@ use macro_auth::InternalApiKey;
 pub use macro_env::Environment;
 use macro_env_var::{env_vars, maybe_env_vars};
 use macro_service_urls::AiEditingWorkerUrl;
-use secretsmanager_client::LocalOrRemoteSecret;
+use secretsmanager_client::{LocalOrRemoteSecret, OptionalLocalOrRemoteSecret};
 
 use crate::cognition::core::constants::DEFAULT_DOCUMENT_BATCH_LIMIT;
 
@@ -20,8 +20,6 @@ env_vars!(
     pub struct AuthenticationServiceSecretKey;
     pub struct RedisHost;
     pub struct DocxDocumentUploadBucket;
-    pub struct DocumentStorageServiceCloudfrontDistributionUrl;
-    pub struct DocumentStorageServiceCloudfrontSignerPublicKeyId;
     pub struct DocumentStorageServiceCloudfrontSignerPrivateKey;
     pub struct McpCredentialsKeySecretName;
     pub struct DocumentPermissionJwt;
@@ -31,6 +29,8 @@ env_vars!(
 
 maybe_env_vars!(
     pub struct DocumentBatchLimit;
+    pub struct DocumentStorageServiceCloudfrontDistributionUrl;
+    pub struct DocumentStorageServiceCloudfrontSignerPublicKeyId;
     /// Rollout gate for entities owned by bots or teams.
     pub struct EnableNonUserOwners;
     /// OAuth client ID for the Pipedream API (Pipedream project settings).
@@ -131,9 +131,9 @@ pub struct Config {
     /// CloudFront signer public key ID
     pub document_storage_service_cloudfront_signer_public_key_id:
         DocumentStorageServiceCloudfrontSignerPublicKeyId,
-    /// CloudFront signer private key (secret name or value)
+    /// Optional CloudFront signer private key (secret name or value)
     pub document_storage_service_cloudfront_signer_private_key:
-        LocalOrRemoteSecret<DocumentStorageServiceCloudfrontSignerPrivateKey>,
+        OptionalLocalOrRemoteSecret<DocumentStorageServiceCloudfrontSignerPrivateKey>,
     /// MCP credentials encryption key (base64-encoded, secret name or value)
     pub mcp_credentials_key_secret_name: LocalOrRemoteSecret<McpCredentialsKeySecretName>,
     /// OAuth client ID for the Pipedream API.
@@ -325,17 +325,11 @@ impl Config {
                 "DOCX_DOCUMENT_UPLOAD_BUCKET",
             ),
             document_storage_service_cloudfront_distribution_url:
-                DocumentStorageServiceCloudfrontDistributionUrl::Comptime(
-                    "DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_DISTRIBUTION_URL",
-                ),
+                DocumentStorageServiceCloudfrontDistributionUrl::Unset,
             document_storage_service_cloudfront_signer_public_key_id:
-                DocumentStorageServiceCloudfrontSignerPublicKeyId::Comptime(
-                    "DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PUBLIC_KEY_ID",
-                ),
-            document_storage_service_cloudfront_signer_private_key: LocalOrRemoteSecret::Local(
-                DocumentStorageServiceCloudfrontSignerPrivateKey::Comptime(
-                    "DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY",
-                ),
+                DocumentStorageServiceCloudfrontSignerPublicKeyId::Unset,
+            document_storage_service_cloudfront_signer_private_key: OptionalLocalOrRemoteSecret(
+                None,
             ),
             mcp_credentials_key_secret_name: LocalOrRemoteSecret::Local(
                 McpCredentialsKeySecretName::Comptime("MCP_CREDENTIALS_KEY_SECRET_NAME"),

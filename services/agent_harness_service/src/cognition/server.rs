@@ -310,13 +310,20 @@ pub async fn build(
     let cloudfront_config = CloudFrontConfig {
         distribution_url: config
             .document_storage_service_cloudfront_distribution_url
+            .value()
+            .unwrap_or_default()
             .to_string(),
         signer_public_key_id: config
             .document_storage_service_cloudfront_signer_public_key_id
+            .value()
+            .unwrap_or_default()
             .to_string(),
         signer_private_key: config
             .document_storage_service_cloudfront_signer_private_key
+            .0
             .as_ref()
+            .map(|secret| secret.as_ref())
+            .unwrap_or_default()
             .to_string(),
         presigned_url_expiry_seconds: 3600,
         browser_cache_expiry_seconds: 86400,

@@ -9,7 +9,7 @@ mod s3_override;
 
 pub use s3_override::{
     S3ClientSelection, S3ConfigError, S3CredentialSource, S3Env, external_s3_configured,
-    select_s3_client, shared_aws_uses_local_endpoint,
+    external_s3_endpoint_url, select_s3_client, shared_aws_uses_local_endpoint,
 };
 
 maybe_env_var! {
@@ -44,6 +44,21 @@ async fn s3_client_from_selection(selection: S3ClientSelection) -> aws_sdk_s3::C
     match selection.credentials {
         S3CredentialSource::Shared => {
             let s3_config = aws_sdk_s3::config::Builder::from(&get_macro_aws_config().await)
+                .force_path_style(selection.force_path_style)
+                .build();
+            aws_sdk_s3::Client::from_conf(s3_config)
+        }
+        S3CredentialSource::DefaultChain => {
+            // `select_s3_client` only returns `DefaultChain` with an endpoint.
+            let endpoint = selection
+                .endpoint_url
+                .expect("default-chain S3 credentials include an endpoint");
+            let sdk_config = aws_config::defaults(aws_config::BehaviorVersion::latest())
+                .region(aws_sdk_s3::config::Region::new(selection.region))
+                .endpoint_url(endpoint)
+                .load()
+                .await;
+            let s3_config = aws_sdk_s3::config::Builder::from(&sdk_config)
                 .force_path_style(selection.force_path_style)
                 .build();
             aws_sdk_s3::Client::from_conf(s3_config)
@@ -111,6 +126,12 @@ pub async fn local_aws_config(local_aws_url: &str) -> aws_config::SdkConfig {
 /// Returns if the aws config is local or not
 pub fn is_local_aws() -> bool {
     LocalAwsUrl::new().is_some()
+}
+
+/// Returns whether S3 operations target a local endpoint (`LOCAL_AWS_URL`)
+/// rather than AWS or an external S3-compatible endpoint (`MACRO_S3_ENDPOINT_URL`).
+pub fn is_local_s3() -> bool {
+    is_local_aws() && !external_s3_configured()
 }
 
 /// internal method to transform the local aws url

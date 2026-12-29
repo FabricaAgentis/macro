@@ -69,20 +69,42 @@ impl DocxExportStore for ApiContext {
         parts: Vec<BomPart>,
     ) -> Result<String, Self::Err> {
         let key = store_export(&self.s3_client, document_id, parts).await?;
+        let distribution_url = self
+            .config
+            .document_storage_service_cloudfront_distribution_url
+            .value()
+            .map(str::trim)
+            .filter(|url| !url.is_empty());
+
+        let Some(distribution_url) = distribution_url else {
+            return Ok(self
+                .s3_client
+                .get_document_presigned_url(
+                    &key,
+                    std::time::Duration::from_secs(
+                        self.config
+                            .document_storage_service_presigned_url_expiry_seconds,
+                    ),
+                )
+                .await?);
+        };
+
         let signed_options = get_cloudfront_signed_options(
-            &self
-                .config
-                .document_storage_service_cloudfront_signer_public_key_id,
+            self.config
+                .document_storage_service_cloudfront_signer_public_key_id
+                .value()
+                .unwrap_or_default(),
             self.config
                 .document_storage_service_cloudfront_signer_private_key
-                .as_ref(),
+                .0
+                .as_ref()
+                .map(|secret| secret.as_ref())
+                .unwrap_or_default(),
             self.config
                 .document_storage_service_presigned_url_expiry_seconds,
         )?;
         Ok(get_presigned_url(
-            &self
-                .config
-                .document_storage_service_cloudfront_distribution_url,
+            distribution_url,
             &document_key_url_path(&key),
             &signed_options,
         )?)
