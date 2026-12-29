@@ -28,7 +28,7 @@ pub(crate) fn document_upload_finalizer_queue_url() -> String {
 /// Run the LocalStack SQS polling adapter.
 pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow::Error> {
     let queue_url = document_upload_finalizer_queue_url();
-    let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
+    let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&macro_aws_config::get_macro_aws_config().await).await);
     crate::inbound::s3_event_poller::start_if_enabled(sqs_client.clone()).await?;
 
     let search_relay = SearchRelay::from_env()?;

@@ -27,7 +27,7 @@ async fn main() -> anyhow::Result<()> {
     let aws_config = macro_aws_config::get_macro_aws_config().await;
 
     let contacts_ingress = email_service::composition::contacts_producer(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         macro_queues::ContactsQueue::new().to_string(),
         config.environment,
         email_service::outlook_flags::posthog_client(

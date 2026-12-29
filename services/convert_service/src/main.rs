@@ -95,12 +95,12 @@ async fn main() -> anyhow::Result<()> {
     tracing::trace!("initialized s3 client");
 
     let convert_queue = macro_queues::ConvertQueue::new();
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&queue_aws_config))
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&queue_aws_config).await))
         .convert_queue(&convert_queue);
     tracing::trace!("initialized sqs client");
 
     if !cfg!(feature = "disable_worker") {
-        let sqs_client = aws_sdk_sqs::Client::new(&queue_aws_config);
+        let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&queue_aws_config).await);
         let sqs_worker = sqs_worker::SQSWorker::new(
             sqs_client,
             convert_queue.to_string(),

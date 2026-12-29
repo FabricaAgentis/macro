@@ -129,7 +129,7 @@ async fn main() -> anyhow::Result<()> {
 
     let backfill_queue = macro_queues::CalendarServiceBackfillQueue::new();
     let backfill_queue_client = CalendarBackfillQueueClient::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         backfill_queue.to_string(),
     );
     let rate_limiter =
@@ -140,7 +140,7 @@ async fn main() -> anyhow::Result<()> {
     // notification; the queue URL resolves from per-environment defaults.
     let link_manager_queue = macro_queues::LinkManagerQueue::new();
     let reauth_notifier = LinkManagerReauthNotifier::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         link_manager_queue.to_string(),
     );
 
@@ -161,7 +161,7 @@ async fn main() -> anyhow::Result<()> {
     // Calendar backfill queue consumers.
     for _ in 0..config.backfill_queue_workers {
         let worker = sqs_worker::SQSWorker::new(
-            aws_sdk_sqs::Client::new(&aws_config),
+            aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
             backfill_queue.to_string(),
             config.backfill_queue_max_messages,
             config.queue_wait_time_seconds,

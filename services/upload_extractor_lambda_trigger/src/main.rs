@@ -105,7 +105,7 @@ async fn main() -> Result<(), Error> {
 
     tracing::trace!("initialized dynamodb client");
 
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&config))
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&config).await))
         .upload_extractor_queue(&upload_extract_queue);
 
     tracing::trace!("initialized sqs client");

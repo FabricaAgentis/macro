@@ -368,7 +368,7 @@ async fn run_server() -> anyhow::Result<()> {
     let link_manager_queue = macro_queues::LinkManagerQueue::new();
     let email_backfill_queue = macro_queues::EmailBackfillQueue::new();
     let ingress_queue = SqsQueue::new(
-        aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&macro_aws_config::get_macro_aws_config().await).await),
         notification_queue.to_string(),
     );
     let notification_ingress_service = SqsNotificationIngress {
@@ -376,7 +376,7 @@ async fn run_server() -> anyhow::Result<()> {
     };
     tracing::trace!("initialized notification ingress service");
 
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&aws_config))
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await))
         .search_event_queue(&search_event_queue)
         .email_link_manager_queue(&link_manager_queue)
         .email_backfill_queue(&email_backfill_queue);
@@ -491,7 +491,7 @@ async fn run_server() -> anyhow::Result<()> {
     let contacts_ingress = Arc::new(ListWritesGate {
         inner: SqsContactsIngress {
             queue: SqsContactsQueue::new(
-                aws_sdk_sqs::Client::new(&aws_config),
+                aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
                 macro_queues::ContactsQueue::new().to_string(),
             ),
         },
@@ -863,7 +863,7 @@ async fn run_server() -> anyhow::Result<()> {
                 ),
                 SqsNotificationIngress {
                     queue: SqsQueue::new(
-                        aws_sdk_sqs::Client::new(&aws_config),
+                        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
                         notification_queue.to_string(),
                     ),
                 },

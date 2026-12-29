@@ -6,11 +6,13 @@ pub use aws_config::SdkConfig;
 use macro_env_var::maybe_env_var;
 
 mod s3_override;
+mod sqs_override;
 
 pub use s3_override::{
     S3ClientSelection, S3ConfigError, S3CredentialSource, S3Env, external_s3_configured,
     external_s3_endpoint_url, select_s3_client, shared_aws_uses_local_endpoint,
 };
+pub use sqs_override::{SqsConfigError, SqsEndpointSelection, SqsEnv, select_sqs_endpoint};
 
 maybe_env_var! {
     #[derive(Clone)]
@@ -89,13 +91,36 @@ async fn s3_client_from_selection(selection: S3ClientSelection) -> aws_sdk_s3::C
     }
 }
 
-/// Creates an SQS client from the shared config.
+/// Creates an SQS client.
 ///
-/// S3 overrides do not apply here. A local endpoint still serves SQS when S3
-/// points elsewhere.
+/// MACRO_SQS_ENDPOINT_URL, when set, selects that endpoint and region and
+/// uses the standard AWS credential provider chain. Otherwise SQS uses
+/// get_macro_aws_config, including LOCAL_AWS_URL when that is set.
+/// S3 overrides do not apply here.
 #[cfg(feature = "sqs")]
 pub async fn sqs_client() -> aws_sdk_sqs::Client {
-    aws_sdk_sqs::Client::new(&get_macro_aws_config().await)
+    let shared = get_macro_aws_config().await;
+    aws_sdk_sqs::Client::new(&sqs_sdk_config(&shared).await)
+}
+
+/// AWS config for an SQS client.
+///
+/// When MACRO_SQS_ENDPOINT_URL is unset, returns shared unchanged, so a
+/// local endpoint still serves SQS. When it is set, returns a config for that
+/// endpoint and region using the standard credential provider chain, and does
+/// not use LOCAL_AWS_URL. A missing region panics: a half-configured
+/// endpoint must not silently fall back to the shared credentials.
+pub async fn sqs_sdk_config(shared: &aws_config::SdkConfig) -> aws_config::SdkConfig {
+    let selection = sqs_override::select_sqs_endpoint(&sqs_override::sqs_env_from_process())
+        .unwrap_or_else(|error| panic!("SQS client configuration is invalid: {error}"));
+    let Some(selection) = selection else {
+        return shared.clone();
+    };
+    aws_config::defaults(aws_config::BehaviorVersion::latest())
+        .region(aws_config::Region::new(selection.region))
+        .endpoint_url(selection.endpoint_url)
+        .load()
+        .await
 }
 
 /// Creates a aws_config to use.

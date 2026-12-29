@@ -50,7 +50,7 @@ async fn main() -> Result<(), Error> {
 
     let convert_queue = macro_queues::ConvertQueue::new();
     let sqs_client =
-        sqs_client::SQS::new(aws_sdk_sqs::Client::new(&aws_config)).convert_queue(&convert_queue);
+        sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await)).convert_queue(&convert_queue);
     tracing::trace!("initialized sqs client");
 
     let redis_client = redis::Client::open(config.redis_uri.clone())
