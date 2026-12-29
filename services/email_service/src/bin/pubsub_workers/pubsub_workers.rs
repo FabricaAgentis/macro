@@ -102,7 +102,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("could not connect to backfill db")?;
 
-    let gmail_queue_aws_config = macro_aws_config::get_macro_aws_config().await;
+    let gmail_queue_aws_config =
+        macro_aws_config::sqs_sdk_config(&macro_aws_config::get_macro_aws_config().await).await;
 
     let gmail_inbox_sync_queue = macro_queues::GmailInboxSyncQueue::new();
     let gmail_inbox_sync_retry_queue = macro_queues::GmailInboxSyncRetryQueue::new();
@@ -287,7 +288,7 @@ async fn main() -> anyhow::Result<()> {
         .context("failed to connect to redis")?;
 
     let ingress_queue = SqsQueue::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         notification_queue.to_string(),
     );
     let notification_ingress_service = Arc::new(SqsNotificationIngress {

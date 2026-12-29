@@ -374,7 +374,7 @@ pub async fn run() -> anyhow::Result<()> {
     let work_registration_tasks = tokio_util::task::TaskTracker::new();
     let notifications = Arc::new(notification::domain::service::SqsNotificationIngress {
         queue: notification::outbound::queue::SqsQueue::new(
-            aws_sdk_sqs::Client::new(&aws_config),
+            aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
             macro_queues::NotificationIngressQueue::new().to_string(),
         ),
     });
@@ -1351,7 +1351,7 @@ pub async fn run() -> anyhow::Result<()> {
     let contacts_ingress = Arc::new(contacts::domain::list_writes::ListWritesGate {
         inner: contacts::domain::service::SqsContactsIngress {
             queue: contacts::outbound::ingress::SqsContactsQueue::new(
-                aws_sdk_sqs::Client::new(&aws_config),
+                aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
                 macro_queues::ContactsQueue::new().to_string(),
             ),
         },

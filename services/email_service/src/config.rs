@@ -2,10 +2,9 @@ use anyhow::Context;
 use macro_auth::InternalApiKey;
 pub use macro_env::Environment;
 use macro_env_var::{env_vars, maybe_env_vars};
-use secretsmanager_client::LocalOrRemoteSecret;
+use secretsmanager_client::{LocalOrRemoteSecret, OptionalLocalOrRemoteSecret};
 
 env_vars! {
-    pub struct EmailServiceCloudfrontSignerPrivateKey;
     pub struct KafkaBrokers;
     pub struct MacroDbUrl;
     pub struct RedisUri;
@@ -14,8 +13,6 @@ env_vars! {
     pub struct AttachmentBucket;
     pub struct NotificationsEnabled;
     pub struct AuthenticationServiceSecretKey;
-    pub struct EmailServiceCloudfrontDistributionUrl;
-    pub struct EmailServiceCloudfrontSignerPublicKeyId;
     /// deadsimple.email key for agent teammates' mailboxes. Local stacks get
     /// the fake vendor's key.
     pub struct DeadsimpleApiKey;
@@ -27,6 +24,13 @@ maybe_env_vars! {
     pub struct PosthogApiKey;
     /// PostHog host; defaults to the project's US region.
     pub struct PosthogHost;
+    /// Optional CloudFront distribution URL for email attachment downloads.
+    /// When unset, downloads use a presigned S3 GET URL.
+    pub struct EmailServiceCloudfrontDistributionUrl;
+    /// Optional CloudFront signer public key ID for email attachment downloads.
+    pub struct EmailServiceCloudfrontSignerPublicKeyId;
+    /// Optional CloudFront private key for email attachment downloads.
+    pub struct EmailServiceCloudfrontSignerPrivateKey;
 }
 
 #[derive(macro_config::MacroConfig)]
@@ -156,7 +160,7 @@ pub struct Config {
 
     // The secret for the cloudfront private key
     pub email_service_cloudfront_signer_private_key:
-        LocalOrRemoteSecret<EmailServiceCloudfrontSignerPrivateKey>,
+        OptionalLocalOrRemoteSecret<EmailServiceCloudfrontSignerPrivateKey>,
 
     // The public key for cloudfront
     pub email_service_cloudfront_signer_public_key_id: EmailServiceCloudfrontSignerPublicKeyId,

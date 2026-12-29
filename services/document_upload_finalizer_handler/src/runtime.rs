@@ -71,9 +71,9 @@ impl AppContext {
         let s3_client = macro_aws_config::s3_client().await;
         let object_reader = S3DocumentObjectReader::new(s3_client.clone());
         let convert_queue = macro_queues::ConvertQueue::new();
-        let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(
+        let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(
             &macro_aws_config::get_macro_aws_config().await,
-        ))
+        ).await))
         .convert_queue(&convert_queue);
         let upgrade_storage = S3LegacyOfficeUpgradeStorage::new(
             s3_client,

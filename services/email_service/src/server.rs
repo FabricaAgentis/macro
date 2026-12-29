@@ -129,7 +129,7 @@ async fn run_server() -> anyhow::Result<()> {
         ConnectionGatewayUrl::new()?.to_string(),
     );
     let contacts_ingress = std::sync::Arc::new(crate::composition::contacts_producer(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         macro_queues::ContactsQueue::new().to_string(),
         config.environment,
         crate::outlook_flags::posthog(&config)?,

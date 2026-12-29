@@ -418,14 +418,23 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
                 db: db.clone(),
                 s3: s3_client.clone(),
                 bucket: config.attachment_bucket.to_string(),
-                distribution_url: config.email_service_cloudfront_distribution_url.to_string(),
+                distribution_url: config
+                    .email_service_cloudfront_distribution_url
+                    .value()
+                    .unwrap_or_default()
+                    .to_string(),
                 public_key_id: config
                     .email_service_cloudfront_signer_public_key_id
+                    .value()
+                    .unwrap_or_default()
                     .to_string(),
                 private_key: config
                     .email_service_cloudfront_signer_private_key
+                    .0
                     .as_ref()
-                    .to_owned(),
+                    .map(|secret| secret.as_ref())
+                    .unwrap_or_default()
+                    .to_string(),
                 url_ttl_seconds: config.email_service_presigned_url_ttl_secs,
                 dss: dss_client.clone(),
                 sfs: sfs_client.clone(),

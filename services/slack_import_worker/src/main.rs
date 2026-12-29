@@ -71,7 +71,7 @@ async fn run() -> Result<(), rootcause::Report> {
         config.upload_staging_bucket,
         limits,
     )?;
-    let sqs = aws_sdk_sqs::Client::new(&macro_aws_config::get_macro_aws_config().await);
+    let sqs = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&macro_aws_config::get_macro_aws_config().await).await);
     let queue = SqsImportQueue::new(sqs, &SlackImportQueue::new(), &SlackImportDlq::new())
         .await
         .map_err(|error| *error.current_context())?;

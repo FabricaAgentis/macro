@@ -120,7 +120,7 @@ pub async fn build(
         .context("failed to resolve cognition secrets")?;
     let non_user_owners = config.non_user_owners()?;
     let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
-    let queue_aws_client = aws_sdk_sqs::Client::new(&aws_config);
+    let queue_aws_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await);
 
     let document_text_extractor_queue = macro_queues::DocumentTextExtractorQueue::new();
     let chat_delete_queue = macro_queues::ChatDeleteQueue::new();
@@ -218,7 +218,7 @@ pub async fn build(
     ));
 
     let ingress_queue = SqsQueue::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         notification_queue.to_string(),
     );
     let notification_ingress_service = Arc::new(SqsNotificationIngress {
@@ -226,7 +226,7 @@ pub async fn build(
     });
 
     let notification_reader_queue = SqsQueue::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         notification_queue.to_string(),
     );
     let notification_reader_service = NotificationReaderService {
@@ -373,7 +373,7 @@ pub async fn build(
         ));
     let side_effect_clients = ai_tools::ChannelSideEffectClients {
         connection_gateway: channels_connection_gateway.clone(),
-        sqs: aws_sdk_sqs::Client::new(&aws_config),
+        sqs: aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         macro_event_broker: macro_event_broker.clone(),
         environment: config.environment,
         feature_flags: ai_tools::service_feature_flags(

@@ -38,7 +38,7 @@ pub async fn setup_and_serve(
             .to_owned(),
     );
 
-    let sqs_client = aws_sdk_sqs::Client::new(&aws_config);
+    let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await);
     let inner_client = macro_aws_config::s3_client().await;
     let storage_client = S3Client::new(
         inner_client,

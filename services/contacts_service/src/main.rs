@@ -54,7 +54,7 @@ async fn create_sqs_worker(config: &Config) -> SQSWorker {
     let queue_url = macro_queues::ContactsQueue::new().to_string();
     let aws_config = macro_aws_config::get_macro_aws_config().await;
 
-    let sqs_client = aws_sdk_sqs::Client::new(&aws_config);
+    let sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await);
     sqs_worker::SQSWorker::new(
         sqs_client,
         queue_url,

@@ -99,7 +99,15 @@ impl MailAttachmentFiles {
             record.attachment.filename.as_deref().unwrap_or_default()
         )
     }
-    fn url(&self, key: &str) -> Result<String, AttachmentError> {
+    async fn url(&self, key: &str) -> Result<String, AttachmentError> {
+        if !cloudfront_configured(&self.distribution_url) {
+            let presigned = self
+                .s3
+                .get_presigned_url(&self.bucket, key, self.url_ttl_seconds)
+                .await
+                .map_err(failed)?;
+            return Ok(macro_aws_config::transform_aws_url(presigned.uri()));
+        }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| AttachmentError::Infrastructure)?
@@ -128,7 +136,7 @@ impl AttachmentFiles for MailAttachmentFiles {
     ) -> Result<Option<String>, AttachmentError> {
         let key = Self::key(record);
         if self.s3.exists(&self.bucket, &key).await.map_err(failed)? {
-            Ok(Some(self.url(&key)?))
+            Ok(Some(self.url(&key).await?))
         } else {
             Ok(None)
         }
@@ -143,7 +151,7 @@ impl AttachmentFiles for MailAttachmentFiles {
             .put(&self.bucket, &key, &bytes)
             .await
             .map_err(failed)?;
-        self.url(&key)
+        self.url(&key).await
     }
     async fn store_document(
         &self,
@@ -190,5 +198,26 @@ impl AttachmentFiles for MailAttachmentFiles {
             }
             error => failed(error),
         })
+    }
+}
+
+/// CloudFront is configured only when a distribution URL is present.
+fn cloudfront_configured(distribution_url: &str) -> bool {
+    !distribution_url.trim().is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cloudfront_configured;
+
+    #[test]
+    fn missing_cloudfront_distribution_uses_presigned_s3() {
+        assert!(!cloudfront_configured(""));
+        assert!(!cloudfront_configured("   "));
+    }
+
+    #[test]
+    fn configured_cloudfront_distribution_keeps_signed_links() {
+        assert!(cloudfront_configured("https://attachments.example.test"));
     }
 }

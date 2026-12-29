@@ -29,9 +29,9 @@ async fn main() -> Result<(), Error> {
         .context("could not connect to db")?;
 
     let sfs_delete_queue = macro_queues::SfsDeleteQueue::new();
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(
         &macro_aws_config::get_macro_aws_config().await,
-    ))
+    ).await))
     .sfs_delete_queue(&sfs_delete_queue);
 
     let ctx = composition::context(db, Arc::new(sqs_client));

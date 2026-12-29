@@ -240,7 +240,7 @@ pub async fn build_tool_service_context_from_env(
     let connection_gateway_url = ConnectionGatewayUrl::new()?.to_string();
 
     let aws_config = macro_aws_config::get_macro_aws_config().await;
-    let aws_sqs_client = aws_sdk_sqs::Client::new(&aws_config);
+    let aws_sqs_client = aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await);
     let enable_email_scheduled_queue = maybe_env
         .enable_email_scheduled_queue
         .as_ref()

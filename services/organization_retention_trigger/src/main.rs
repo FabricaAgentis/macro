@@ -52,9 +52,9 @@ async fn main() -> Result<(), Error> {
     tracing::trace!("initialized db client");
 
     let organization_retention_queue = macro_queues::OrganizationRetentionQueue::new();
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(
         &macro_aws_config::get_macro_aws_config().await,
-    ))
+    ).await))
     .organization_retention_queue(organization_retention_queue.as_ref());
 
     tracing::trace!("initialized ecs client");

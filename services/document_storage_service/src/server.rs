@@ -321,7 +321,7 @@ async fn run_server() -> anyhow::Result<()> {
     let email_scheduled_queue = macro_queues::EmailScheduledQueue::new();
     let reminder_dispatch_queue = macro_queues::ReminderDispatchQueue::new();
     let calendar_reminder_dispatch_queue = macro_queues::CalendarReminderDispatchQueue::new();
-    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&aws_config))
+    let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await))
         .search_event_queue(&search_event_queue)
         .document_delete_queue(&document_delete_queue)
         .gmail_ops_queue(&gmail_ops_queue)
@@ -336,7 +336,7 @@ async fn run_server() -> anyhow::Result<()> {
 
     let contacts_ingress = Arc::new(contacts::domain::service::SqsContactsIngress {
         queue: contacts::outbound::ingress::SqsContactsQueue::new(
-            aws_sdk_sqs::Client::new(&aws_config),
+            aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
             contacts_queue.to_string(),
         ),
     });
@@ -558,7 +558,7 @@ async fn run_server() -> anyhow::Result<()> {
     let system_properties_service =
         SystemPropertiesServiceImpl::new(PgSystemPropertiesRepository::new(db.clone()));
     let ingress_queue = SqsQueue::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         notification_queue.to_string(),
     );
     let notification_ingress_service = Arc::new(SqsNotificationIngress {
@@ -1473,7 +1473,7 @@ async fn run_server() -> anyhow::Result<()> {
     // Create the SQS worker for delete document processing before config is moved.
     #[cfg(feature = "delete_document_worker")]
     let delete_document_worker = sqs_worker::SQSWorker::new(
-        aws_sdk_sqs::Client::new(&aws_config),
+        aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
         document_delete_queue.to_string(),
         config.queue_max_messages,
         config.queue_wait_time_seconds,
@@ -2578,7 +2578,7 @@ async fn run_server() -> anyhow::Result<()> {
     // same queue, and every task in the pool delivers them in parallel.
     let reminder_dispatch_worker = {
         let queue = SqsDispatchQueue::new(
-            aws_sdk_sqs::Client::new(&aws_config),
+            aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
             reminder_dispatch_queue.to_string(),
         );
         let dispatch_service = ReminderDispatchService::new(
@@ -2609,7 +2609,7 @@ async fn run_server() -> anyhow::Result<()> {
     // the minutely tick so the queue neither backs up nor dead-letters.
     let calendar_reminder_dispatch_worker = {
         let queue = SqsCalendarDispatchQueue::new(
-            aws_sdk_sqs::Client::new(&aws_config),
+            aws_sdk_sqs::Client::new(&macro_aws_config::sqs_sdk_config(&aws_config).await),
             calendar_reminder_dispatch_queue.to_string(),
         );
         let dispatch_service = CalendarReminderDispatchService::new(
