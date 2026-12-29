@@ -31,8 +31,6 @@ rules:
       # pull_request_target: reacts to the run-ci label with a write token;
       # checks out nothing.
       - ci-gate-label.yml
-      # pull_request_target: the CLA check must run on fork PRs; checks out nothing.
-      - cla.yml
       # workflow_run after Deploy on Push: reads the deploy runs through the API
       # and alerts; checks out nothing.
       - dev-deploy-alert.yml

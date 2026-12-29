@@ -12,17 +12,14 @@ use std::fmt::Write;
 use anyhow::{Context, Result, bail};
 use serde_yaml::Value;
 
-use crate::workflows::{cla, pr_ci};
+use crate::workflows::pr_ci;
 
 /// Lock file path, relative to the repository root.
 pub const PATH: &str = "tooling/xtask/crates/xtask_workflows/checks.lock";
 
 /// The commit statuses `main`'s ruleset requires, and the workflow that posts
 /// each one.
-pub const REQUIRED_STATUSES: &[(&str, &str)] = &[
-    (pr_ci::GATE_CONTEXT, "pr-ci.yml"),
-    (cla::STATUS_CONTEXT, "cla.yml"),
-];
+pub const REQUIRED_STATUSES: &[(&str, &str)] = &[(pr_ci::GATE_CONTEXT, "pr-ci.yml")];
 
 /// Job names `ci_gate.ts` looks up in a finished `PR CI` run.
 const SCRIPT_READ_JOBS: &[(&str, &str)] = &[

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::render;
-use crate::workflows::{cla, pr_ci};
+use crate::workflows::pr_ci;
 
 #[test]
 fn called_jobs_are_named_after_their_caller() {
@@ -37,10 +37,8 @@ fn called_jobs_are_named_after_their_caller() {
 #[test]
 fn required_statuses_are_posted_by_their_workflows() {
     let pr_ci = pr_ci::pr_ci().to_string().unwrap();
-    let cla = cla::cla().to_string().unwrap();
 
     assert!(pr_ci.contains("CI_GATE_CONTEXT: CI gate"));
-    assert!(cla.contains("const STATUS_CONTEXT = 'cla';"));
 }
 
 #[test]

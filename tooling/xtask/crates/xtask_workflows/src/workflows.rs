@@ -22,7 +22,6 @@ mod android_play_release;
 mod android_release_drift;
 mod android_release_watch;
 mod assign_author;
-mod assign_labels;
 mod build_agent_daemon_on_tag;
 mod build_appimage_on_tag;
 mod build_cef_codecs;
@@ -44,7 +43,6 @@ mod checks_lock;
 mod ci_gate_fork;
 mod ci_gate_label;
 mod ci_gate_reminder;
-mod cla;
 mod cleanup_preview;
 mod code_check_analytics_proxy;
 mod code_check_cloud_storage;
@@ -52,6 +50,7 @@ mod code_check_conventions;
 mod code_check_infra;
 pub mod composite;
 mod connectors_e2e;
+mod constitor_storage_services;
 mod deploy_ai_editing_worker;
 mod deploy_all_services;
 mod deploy_analytics_proxy_dev;
@@ -176,11 +175,6 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         render_yaml: || render_gh_workflow(assign_author::assign_author)(),
     },
     WorkflowFile {
-        slug: "assign_labels",
-        file_name: "assign-labels.yml",
-        render_yaml: || render_gh_workflow(assign_labels::assign_labels)(),
-    },
-    WorkflowFile {
         slug: "build_agent_daemon_on_tag",
         file_name: "build_agent_daemon_on_tag.yml",
         render_yaml: || render_gh_workflow(build_agent_daemon_on_tag::build_agent_daemon_on_tag)(),
@@ -263,6 +257,13 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         },
     },
     WorkflowFile {
+        slug: "constitor_storage_services",
+        file_name: "constitor-storage-services.yml",
+        render_yaml: || {
+            render_gh_workflow(constitor_storage_services::constitor_storage_services)()
+        },
+    },
+    WorkflowFile {
         slug: "code_check_infra",
         file_name: "code_check_infra.yml",
         render_yaml: || render_gh_workflow(code_check_infra::code_check_infra)(),
@@ -297,11 +298,6 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         render_yaml: || {
             render_gh_workflow(cargo_workspace_dependency_check::cargo_workspace_dependency_check)()
         },
-    },
-    WorkflowFile {
-        slug: "cla",
-        file_name: "cla.yml",
-        render_yaml: || render_gh_workflow(cla::cla)(),
     },
     WorkflowFile {
         slug: "cleanup_preview",

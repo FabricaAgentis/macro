@@ -35,7 +35,7 @@ fn check_job() -> Job {
                 .event::<Str>("pull_request.user.login")
                 .ne("dependabot[bot]"),
         )
-        .runs_on(runners::Runner::TinyNoCache.to_string())
+        .runs_on(runners::GITHUB_LINUX)
         .timeout_minutes(5u32)
         .permissions(
             Permissions::default()
