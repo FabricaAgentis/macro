@@ -11,7 +11,9 @@ use email::domain::ports::EmailService;
 use std::sync::Arc;
 use uuid::Uuid;
 
-pub use list_entities::{EntityItem, ItemType, ListEntities, ListEntitiesResponse, SortBy};
+pub use list_entities::{
+    EntityItem, ItemType, ListEntities, ListEntitiesResponse, SortBy, TaskProject,
+};
 
 /// Service context for soup AI tools
 pub struct SoupToolContext<T: SoupService, E: EmailService> {
