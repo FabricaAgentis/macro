@@ -3,6 +3,7 @@
 use crate::domain::{
     models::{
         EnrichedSoupItem, SoupPropertiesField, SoupQuery, SoupRequest, SoupSortDirection, SoupType,
+        grouping::{GroupByField, GroupLabels},
     },
     ports::SoupService,
 };
@@ -32,6 +33,7 @@ use models_pagination::{SimpleSortMethod, TypeEraseCursor};
 use models_properties::DataType;
 use models_properties::service::property_value::PropertyValue;
 use models_properties::service::tag_sets::{AppliedTag, CallerTagSets, TagFilter, TagMatch};
+use models_properties::shared::EntityType as PropertyEntityType;
 use models_soup::{
     SoupProperty, agent_session::AgentSessionArchiveCause, document::SoupDocumentSubType,
     item::SoupItem,
@@ -41,8 +43,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use cowlike::CowLike;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
+use system_properties::{StatusOption, SystemPropertyKey};
 
 use super::SoupToolContext;
 
@@ -136,6 +139,17 @@ impl From<AgentSessionArchiveCause> for SessionArchiveCause {
     }
 }
 
+/// Project (initiative) linked to a task item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskProject {
+    /// Project (initiative) id.
+    pub id: Uuid,
+    /// Project display name, when visible to the caller.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
 /// Item returned by the list entities AI tool.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase", tag = "type")]
@@ -175,6 +189,13 @@ pub enum EntityItem {
         /// "skill" for skills, "initiative_description" for an initiative's description.
         #[serde(skip_serializing_if = "Option::is_none")]
         sub_type: Option<String>,
+        /// Readable task status (e.g. "Not Started", "In Progress", "In Review",
+        /// "Completed", "Canceled"), for task documents when set.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        status: Option<String>,
+        /// Project (initiative) linked to a task document, when set.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        project: Option<TaskProject>,
         /// Tags on the document visible to the user.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tags: Vec<AppliedTag>,
@@ -279,6 +300,7 @@ impl EntityItem {
     pub(super) fn from_soup_item(
         item: SoupItem<SoupPropertiesField>,
         tag_map: &HashMap<Uuid, AppliedTag>,
+        project_labels: &GroupLabels,
     ) -> Self {
         match item {
             SoupItem::CalendarEvent(event) => EntityItem::CalendarEvent {
@@ -291,21 +313,34 @@ impl EntityItem {
                 time: serde_json::to_value(event.time).unwrap_or(serde_json::Value::Null),
                 tags: resolve_applied_tags(&event.extra.properties, tag_map),
             },
-            SoupItem::Document(doc) => EntityItem::Document {
-                id: doc.id,
-                sub_type: doc.sub_type.as_ref().map(|sub_type| {
-                    match sub_type {
-                        SoupDocumentSubType::Task { .. } => "task",
-                        SoupDocumentSubType::Snippet {} => "snippet",
-                        SoupDocumentSubType::Skill {} => "skill",
-                        SoupDocumentSubType::InitiativeDescription {} => "initiative_description",
-                    }
-                    .to_string()
-                }),
-                file_type: doc.file_type,
-                name: doc.name,
-                tags: resolve_applied_tags(&doc.extra.properties, tag_map),
-            },
+            SoupItem::Document(doc) => {
+                let is_task = matches!(doc.sub_type, Some(SoupDocumentSubType::Task { .. }));
+                let status = is_task
+                    .then(|| resolve_task_status(&doc.extra.properties))
+                    .flatten();
+                let project = is_task
+                    .then(|| resolve_task_project(&doc.extra.properties, project_labels))
+                    .flatten();
+                EntityItem::Document {
+                    id: doc.id,
+                    sub_type: doc.sub_type.as_ref().map(|sub_type| {
+                        match sub_type {
+                            SoupDocumentSubType::Task { .. } => "task",
+                            SoupDocumentSubType::Snippet {} => "snippet",
+                            SoupDocumentSubType::Skill {} => "skill",
+                            SoupDocumentSubType::InitiativeDescription {} => {
+                                "initiative_description"
+                            }
+                        }
+                        .to_string()
+                    }),
+                    file_type: doc.file_type,
+                    name: doc.name,
+                    status,
+                    project,
+                    tags: resolve_applied_tags(&doc.extra.properties, tag_map),
+                }
+            }
             SoupItem::AgentSession(session) => EntityItem::AgentSession {
                 id: session.id,
                 name: session.name,
@@ -371,6 +406,55 @@ impl EntityItem {
             },
         }
     }
+}
+
+/// Extract the canonical readable status label from a task's properties.
+fn resolve_task_status(properties: &[SoupProperty]) -> Option<String> {
+    let property = properties
+        .iter()
+        .find(|p| p.definition.id == SystemPropertyKey::STATUS_UUID)?;
+    let Some(PropertyValue::SelectOption(option_ids)) = &property.value else {
+        return None;
+    };
+    let option_id = option_ids.first().copied()?;
+    StatusOption::from_uuid(option_id).map(|opt| opt.display_value().to_string())
+}
+
+/// Extract the linked project (initiative) UUID from a task's properties.
+fn task_project_id(properties: &[SoupProperty]) -> Option<Uuid> {
+    let property = properties
+        .iter()
+        .find(|p| p.definition.id == SystemPropertyKey::PROJECT_UUID)?;
+    let Some(PropertyValue::EntityRef(refs)) = &property.value else {
+        return None;
+    };
+    refs.iter()
+        .find(|r| r.entity_type == PropertyEntityType::Initiative)
+        .and_then(|r| Uuid::parse_str(&r.entity_id).ok())
+}
+
+/// Resolve a task's project property to its id and caller-visible display name.
+fn resolve_task_project(
+    properties: &[SoupProperty],
+    project_labels: &GroupLabels,
+) -> Option<TaskProject> {
+    let id = task_project_id(properties)?;
+    let name = project_labels.get(&id.to_string()).map(str::to_string);
+    Some(TaskProject { id, name })
+}
+
+/// Collect deduplicated project (initiative) ids referenced by task items in the page.
+pub(super) fn collect_task_project_ids(items: &[EnrichedSoupItem]) -> Vec<String> {
+    let mut ids = BTreeSet::new();
+    for EnrichedSoupItem { item, .. } in items {
+        if let SoupItem::Document(doc) = item
+            && matches!(doc.sub_type, Some(SoupDocumentSubType::Task { .. }))
+            && let Some(project_id) = task_project_id(&doc.extra.properties)
+        {
+            ids.insert(project_id.to_string());
+        }
+    }
+    ids.into_iter().collect()
 }
 
 /// Resolve an item's tag properties to labels via the caller's tag sets.
@@ -874,10 +958,30 @@ where
             .map(|sets| sets.applied_tag_by_option_id())
             .unwrap_or_default();
 
+        let project_ids = collect_task_project_ids(&paginated.items);
+        let project_labels = if project_ids.is_empty() {
+            GroupLabels::default()
+        } else {
+            service_context
+                .service
+                .group_labels(
+                    request_context.user_id.copied(),
+                    &GroupByField::Project,
+                    &project_ids,
+                )
+                .await
+                .map_err(|e| ToolCallError {
+                    description: format!("Failed to resolve project names: {e}"),
+                    internal_error: e.into(),
+                })?
+        };
+
         let items: Vec<EntityItem> = paginated
             .items
             .into_iter()
-            .map(|EnrichedSoupItem { item, .. }| EntityItem::from_soup_item(item, &tag_map))
+            .map(|EnrichedSoupItem { item, .. }| {
+                EntityItem::from_soup_item(item, &tag_map, &project_labels)
+            })
             .collect();
 
         // Build summary
