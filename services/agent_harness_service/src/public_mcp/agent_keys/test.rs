@@ -58,3 +58,80 @@ async fn a_person_or_an_agent_with_the_rollout_off_for_its_creator_is_refused() 
     let unflagged = AgentUserApiKeys::new(KeysOf, BrainRollout::default());
     assert_eq!(unflagged.user(AGENT).await, None);
 }
+
+const CONFIGURED: &str = "macro|configured-member@example.com";
+const OTHER: &str = "macro|other-person@example.com";
+
+fn configured_keys(configured: Option<&str>) -> AgentUserApiKeys<KeysOf> {
+    // Rollout off for everyone: only the configured user can get through.
+    AgentUserApiKeys::with_allowed_user(KeysOf, BrainRollout::default(), configured)
+}
+
+#[tokio::test]
+async fn without_configuration_the_configured_user_is_refused_like_before() {
+    assert_eq!(configured_keys(None).user(CONFIGURED).await, None);
+    assert_eq!(configured_keys(Some("")).user(CONFIGURED).await, None);
+    assert_eq!(configured_keys(Some("   ")).user(CONFIGURED).await, None);
+}
+
+#[tokio::test]
+async fn the_configured_users_own_key_is_accepted() {
+    assert_eq!(
+        configured_keys(Some(CONFIGURED)).user(CONFIGURED).await,
+        Some(user(CONFIGURED))
+    );
+    // Surrounding whitespace and letter case do not change the user.
+    assert_eq!(
+        configured_keys(Some("  macro|Configured-Member@example.com "))
+            .user(CONFIGURED)
+            .await,
+        Some(user(CONFIGURED))
+    );
+}
+
+#[tokio::test]
+async fn another_users_key_is_refused_when_a_user_is_configured() {
+    assert_eq!(configured_keys(Some(CONFIGURED)).user(OTHER).await, None);
+    assert_eq!(configured_keys(Some(CONFIGURED)).user(PERSON).await, None);
+}
+
+#[tokio::test]
+async fn an_invalid_configuration_keeps_the_previous_behaviour() {
+    for invalid in ["not-a-user-id", "macro|", "@example.com", "macro|a|b"] {
+        assert_eq!(configured_keys(Some(invalid)).user(CONFIGURED).await, None);
+        assert_eq!(configured_keys(Some(invalid)).user(invalid).await, None);
+    }
+    // Agent teammates with the rollout on still sign in.
+    let mut keys = keys(true);
+    keys.allowed_user = parse_allowed_user(Some("not-a-user-id"));
+    assert_eq!(keys.user(AGENT).await, Some(user(AGENT)));
+}
+
+/// Delegated account-manager keys resolve to nobody in the shared authorizer.
+struct NoOwnKeys;
+
+impl McpUserApiKeys for NoOwnKeys {
+    fn user<'a>(
+        &'a self,
+        _key: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Option<MacroUserIdStr<'static>>> + Send + 'a>> {
+        Box::pin(async move { None })
+    }
+}
+
+#[tokio::test]
+async fn a_delegated_account_manager_key_is_refused_for_the_configured_user() {
+    let keys =
+        AgentUserApiKeys::with_allowed_user(NoOwnKeys, BrainRollout::default(), Some(CONFIGURED));
+    assert_eq!(keys.user("delegated-key").await, None);
+}
+
+#[tokio::test]
+async fn agent_teammates_keep_signing_in_when_a_user_is_configured() {
+    let mut with_agent = keys(true);
+    with_agent.allowed_user = parse_allowed_user(Some(CONFIGURED));
+    assert_eq!(with_agent.user(AGENT).await, Some(user(AGENT)));
+    let mut without_rollout = keys(false);
+    without_rollout.allowed_user = parse_allowed_user(Some(CONFIGURED));
+    assert_eq!(without_rollout.user(AGENT).await, None);
+}
