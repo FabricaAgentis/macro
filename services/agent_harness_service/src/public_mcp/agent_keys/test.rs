@@ -121,11 +121,8 @@ impl McpUserApiKeys for NoOwnKeys {
 
 #[tokio::test]
 async fn a_delegated_account_manager_key_is_refused_for_the_configured_user() {
-    let keys = AgentUserApiKeys::with_allowed_user(
-        NoOwnKeys,
-        BrainRollout::default(),
-        Some(CONFIGURED),
-    );
+    let keys =
+        AgentUserApiKeys::with_allowed_user(NoOwnKeys, BrainRollout::default(), Some(CONFIGURED));
     assert_eq!(keys.user("delegated-key").await, None);
 }
 

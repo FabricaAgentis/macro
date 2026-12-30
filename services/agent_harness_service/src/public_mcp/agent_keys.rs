@@ -35,7 +35,11 @@ pub(crate) struct AgentUserApiKeys<Keys> {
 
 impl<Keys> AgentUserApiKeys<Keys> {
     pub(crate) fn new(keys: Keys, rollout: BrainRollout) -> Self {
-        Self::with_allowed_user(keys, rollout, std::env::var(ALLOWED_USER_ENV).ok().as_deref())
+        Self::with_allowed_user(
+            keys,
+            rollout,
+            std::env::var(ALLOWED_USER_ENV).ok().as_deref(),
+        )
     }
 
     fn with_allowed_user(keys: Keys, rollout: BrainRollout, configured: Option<&str>) -> Self {
