@@ -3,6 +3,7 @@ pub mod delete_file;
 pub mod get_file;
 pub mod metadata;
 pub mod put_presigned_url;
+pub mod serve_file;
 
 use crate::api::context::AppState;
 use axum::Router;
