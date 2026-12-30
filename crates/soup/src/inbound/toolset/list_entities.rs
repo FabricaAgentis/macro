@@ -145,9 +145,8 @@ impl From<AgentSessionArchiveCause> for SessionArchiveCause {
 pub struct TaskProject {
     /// Project (initiative) id.
     pub id: Uuid,
-    /// Project display name, when visible to the caller.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    /// Project display name visible to the caller.
+    pub name: String,
 }
 
 /// Item returned by the list entities AI tool.
@@ -193,7 +192,7 @@ pub enum EntityItem {
         /// "Completed", "Canceled"), for task documents when set.
         #[serde(skip_serializing_if = "Option::is_none")]
         status: Option<String>,
-        /// Project (initiative) linked to a task document, when set.
+        /// Project (initiative) linked to a task document, when set and readable by the caller.
         #[serde(skip_serializing_if = "Option::is_none")]
         project: Option<TaskProject>,
         /// Tags on the document visible to the user.
@@ -434,12 +433,16 @@ fn task_project_id(properties: &[SoupProperty]) -> Option<Uuid> {
 }
 
 /// Resolve a task's project property to its id and caller-visible display name.
+///
+/// When `group_labels` returns no name for the id, the caller cannot read that
+/// project, so the whole `project` field is omitted. A lookup error is not
+/// handled here: the ListEntities call fails instead of falling back.
 fn resolve_task_project(
     properties: &[SoupProperty],
     project_labels: &GroupLabels,
 ) -> Option<TaskProject> {
     let id = task_project_id(properties)?;
-    let name = project_labels.get(&id.to_string()).map(str::to_string);
+    let name = project_labels.get(&id.to_string())?.to_string();
     Some(TaskProject { id, name })
 }
 

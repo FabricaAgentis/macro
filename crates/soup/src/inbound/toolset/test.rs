@@ -541,7 +541,7 @@ fn print_output_schema() {
 }
 
 #[test]
-fn task_items_include_status_and_caller_visible_project_without_leaking_hidden_names() {
+fn task_items_include_status_and_caller_visible_project() {
     use crate::domain::models::{EnrichedSoupItem, SoupPropertiesField, grouping::GroupLabels};
     use model_owner::Owner;
     use models_properties::{
@@ -719,7 +719,7 @@ fn task_items_include_status_and_caller_visible_project_without_leaking_hidden_n
     assert_eq!(v1["project"]["id"], visible_project_id.to_string());
     assert_eq!(v1["project"]["name"], "Platform");
 
-    // 2. Task with status + inaccessible project -> id kept, name omitted (no leak)
+    // 2. Task with status + inaccessible project -> whole project field omitted
     let v2 = serde_json::to_value(EntityItem::from_soup_item(
         SoupItem::Document(task_hidden_project),
         &tag_map,
@@ -727,8 +727,7 @@ fn task_items_include_status_and_caller_visible_project_without_leaking_hidden_n
     ))
     .unwrap();
     assert_eq!(v2["status"], "Not Started");
-    assert_eq!(v2["project"]["id"], hidden_project_id.to_string());
-    assert!(v2["project"].get("name").is_none());
+    assert!(v2.get("project").is_none());
 
     // 3. Task without status or project -> both fields omitted
     let v3 = serde_json::to_value(EntityItem::from_soup_item(
@@ -753,4 +752,95 @@ fn task_items_include_status_and_caller_visible_project_without_leaking_hidden_n
     // Output schema still generates cleanly with the new fields.
     let schema = serde_json::to_string(&schemars::schema_for!(ListEntitiesResponse)).unwrap();
     assert!(schema.contains("TaskProject"));
+}
+
+#[test]
+fn task_project_omitted_when_group_labels_returns_no_name() {
+    use crate::domain::models::{SoupPropertiesField, grouping::GroupLabels};
+    use model_owner::Owner;
+    use models_properties::{
+        DataType, PropertyOwner,
+        service::{property_definition::PropertyDefinition, property_value::PropertyValue},
+        shared::{EntityReference, EntityType as PropertyEntityType},
+    };
+    use models_soup::{
+        SoupProperty,
+        document::{SoupDocument, SoupDocumentSubType},
+    };
+    use std::collections::HashMap;
+    use system_properties::SystemPropertyKey;
+
+    let now = Utc::now();
+    let hidden_project_id = Uuid::new_v4();
+    let doc = SoupDocument {
+        appearance: None,
+        id: Uuid::new_v4(),
+        document_version_id: 1,
+        owner_id: Owner::try_from("macro|user1@test.com".to_string()).unwrap(),
+        name: "Hidden project task".to_string(),
+        file_type: Some("md".to_string()),
+        sha: None,
+        project_id: None,
+        branched_from_id: None,
+        branched_from_version_id: None,
+        document_family_id: None,
+        created_at: now,
+        updated_at: now,
+        viewed_at: None,
+        sub_type: Some(SoupDocumentSubType::Task {
+            is_completed: false,
+        }),
+        deleted_at: None,
+        extra: SoupPropertiesField::new(vec![SoupProperty {
+            id: Uuid::new_v4(),
+            definition: PropertyDefinition {
+                id: SystemPropertyKey::PROJECT_UUID,
+                owner: PropertyOwner::System,
+                display_name: "Project".to_string(),
+                data_type: DataType::Entity,
+                is_multi_select: false,
+                specific_entity_type: Some(PropertyEntityType::Initiative),
+                created_at: now,
+                updated_at: now,
+                is_system: true,
+                is_metadata: false,
+            },
+            value: Some(PropertyValue::EntityRef(vec![EntityReference::new(
+                hidden_project_id.to_string(),
+                PropertyEntityType::Initiative,
+            )])),
+        }]),
+    };
+
+    let item = EntityItem::from_soup_item(
+        SoupItem::Document(doc),
+        &HashMap::new(),
+        &GroupLabels::default(),
+    );
+    let value = serde_json::to_value(item).unwrap();
+    assert!(
+        value.get("project").is_none(),
+        "unreadable project must omit the whole project field, not return its id"
+    );
+}
+
+#[test]
+fn task_project_requires_id_and_name_in_output_schema() {
+    let schema = serde_json::to_value(schemars::schema_for!(ListEntitiesResponse)).unwrap();
+    let schema_text = schema.to_string();
+    assert!(schema_text.contains("TaskProject"));
+    let task_project = schema
+        .pointer("/$defs/TaskProject")
+        .or_else(|| schema.pointer("/definitions/TaskProject"))
+        .expect("TaskProject definition");
+    let required = task_project
+        .get("required")
+        .and_then(|value| value.as_array())
+        .expect("TaskProject required fields");
+    let required: Vec<&str> = required.iter().filter_map(|value| value.as_str()).collect();
+    assert!(required.contains(&"id"), "TaskProject.id must be required");
+    assert!(
+        required.contains(&"name"),
+        "TaskProject.name must be required"
+    );
 }
