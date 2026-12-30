@@ -407,7 +407,7 @@ const MAILPIT_ROUTE: &str = r#"    # Mailpit serves itself under /mailpit (MP_WE
 
 "#;
 
-/// Local: /api and /internal go to the service, everything else to the S3 bucket
+/// Local: /api, /internal and /file go to the service, everything else to the S3 bucket
 /// via LocalStack (mirrors infra/local/nginx/static-file-cdn.conf).
 const STATIC_FILE_LOCAL: &str = r#"    handle_path /local-storage/* {
         # A link signed for the CDN (received email attachments): there is no
@@ -424,7 +424,7 @@ const STATIC_FILE_LOCAL: &str = r#"    handle_path /local-storage/* {
     handle_path /static-file/* {
         # Keep service dispatch before the S3 rewrite inside this exclusive handle.
         route {
-            @svc path /api/* /internal/*
+            @svc path /api/* /internal/* /file/*
             reverse_proxy @svc static-file-service:8080
             rewrite * /static-file-storage{uri}
             reverse_proxy localstack:4566

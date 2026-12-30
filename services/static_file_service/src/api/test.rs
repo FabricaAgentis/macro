@@ -118,3 +118,23 @@ async fn a_scoped_credential_is_refused_outside_its_scope() {
         StatusCode::OK
     );
 }
+
+#[tokio::test]
+async fn root_file_route_rejects_invalid_ids_and_write_methods() {
+    assert_eq!(
+        status("GET", "/file/..", None).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        status("HEAD", "/file/..", None).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        status("POST", "/file/01a1", None).await,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        status("DELETE", "/file/01a1", None).await,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+}

@@ -43,6 +43,44 @@ impl S3Client {
     }
 
     #[tracing::instrument(skip(self))]
+    pub async fn get_object(
+        &self,
+        key: &str,
+    ) -> Result<Option<aws_sdk_s3::operation::get_object::GetObjectOutput>> {
+        match self
+            .inner
+            .get_object()
+            .bucket(&self.storage_bucket)
+            .key(key)
+            .send()
+            .await
+        {
+            Ok(output) => Ok(Some(output)),
+            Err(err) if is_not_found_get(&err) => Ok(None),
+            Err(err) => Err(err).context("failed to get object"),
+        }
+    }
+
+    #[tracing::instrument(skip(self))]
+    pub async fn head_object(
+        &self,
+        key: &str,
+    ) -> Result<Option<aws_sdk_s3::operation::head_object::HeadObjectOutput>> {
+        match self
+            .inner
+            .head_object()
+            .bucket(&self.storage_bucket)
+            .key(key)
+            .send()
+            .await
+        {
+            Ok(output) => Ok(Some(output)),
+            Err(err) if is_not_found_head(&err) => Ok(None),
+            Err(err) => Err(err).context("failed to head object"),
+        }
+    }
+
+    #[tracing::instrument(skip(self))]
     pub async fn hard_delete_object(&self, key: String) -> Result<()> {
         self.inner
             .delete_object()
@@ -247,4 +285,26 @@ mod test {
 
         assert!(!url.to_lowercase().contains("content-length"), "{url}");
     }
+}
+
+fn is_not_found_get(
+    err: &aws_sdk_s3::error::SdkError<aws_sdk_s3::operation::get_object::GetObjectError>,
+) -> bool {
+    matches!(
+        err.as_service_error(),
+        Some(aws_sdk_s3::operation::get_object::GetObjectError::NoSuchKey(_))
+    ) || err
+        .raw_response()
+        .is_some_and(|response| response.status().as_u16() == 404)
+}
+
+fn is_not_found_head(
+    err: &aws_sdk_s3::error::SdkError<aws_sdk_s3::operation::head_object::HeadObjectError>,
+) -> bool {
+    matches!(
+        err.as_service_error(),
+        Some(aws_sdk_s3::operation::head_object::HeadObjectError::NotFound(_))
+    ) || err
+        .raw_response()
+        .is_some_and(|response| response.status().as_u16() == 404)
 }

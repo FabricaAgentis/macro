@@ -11,6 +11,7 @@ use crate::api::context::{AppState, AuthorizationService};
 use anyhow::Context;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::routing::get;
 use macro_auth::middleware::decode_jwt::JwtValidationArgs;
 use macro_authorization::{InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationState};
 use macro_service_urls::StaticFilePublicUrl;
@@ -95,6 +96,10 @@ pub async fn setup_and_serve(
 /// database to look its correlation up in, so it checks the signed claim.
 fn app(state: AppState, jwt_validation_args: JwtValidationArgs) -> Router {
     Router::new()
+        .route(
+            "/file/{file_id}",
+            get(file::serve_file::handle_get_file).head(file::serve_file::handle_head_file),
+        )
         .nest(
             "/api", // needed for cdn routing
             Router::new().merge(file::router()).merge(health::router()),

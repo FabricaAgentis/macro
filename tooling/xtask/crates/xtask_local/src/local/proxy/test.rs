@@ -590,3 +590,12 @@ fn real_caddy_applies_the_generated_cookie_rules() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn local_static_file_routes_file_bytes_through_service() {
+    let caddy = caddyfile(&test_instance(), Mode::Local, false);
+    assert!(
+        caddy.contains("@svc path /api/* /internal/* /file/*"),
+        "Local Caddyfile must route /static-file/file/* to static-file-service"
+    );
+}
