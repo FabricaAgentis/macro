@@ -60,6 +60,13 @@ pub fn constitor_storage_tests() -> Workflow {
                     Step::new("Test documents")
                         .run("cargo test -p documents --no-default-features --features ports,service,document_create --locked --lib")
                         .shell("bash"),
+                )
+                .add_step(
+                    Step::new("Test agent_harness_service public MCP agent keys")
+                        .run(
+                            "cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture",
+                        )
+                        .shell("bash"),
                 ),
         )
 }
