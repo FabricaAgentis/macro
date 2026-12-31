@@ -72,6 +72,7 @@ check	connectors_e2e.yml	suite	Connectors end-to-end
 check	connectors_e2e.yml	email-e2e-alert	Tell the connectors channel
 check	constitor-ci.yml	storage-tests	Storage crate tests
 check	constitor-ci.yml	storage-services	Storage service checks
+check	constitor-ci.yml	harness-postgres-tests	agent_harness_service Postgres tests
 check	constitor-ci.yml	ci-ok	ci-ok
 check	deploy-analytics-proxy-dev.yml	deploy	deploy
 check	deploy-observability.yml	deploy	Deploy observability
