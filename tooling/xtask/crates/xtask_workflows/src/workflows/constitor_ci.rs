@@ -10,7 +10,7 @@ use gh_workflow::{
 };
 
 use crate::workflows::actions::SwatinemRustCache;
-use crate::workflows::code_check_cloud_storage::{self, configure_postgres};
+use crate::workflows::code_check_cloud_storage;
 use crate::workflows::{runners, steps};
 
 /// Digest-pinned PostgreSQL 14 image (pgvector), matching production major version.
@@ -151,7 +151,6 @@ fn harness_postgres_tests() -> Job {
                 "#})
                 .shell("bash"),
         )
-        .add_step(configure_postgres())
         .add_step(
             Step::new("prepare test databases")
                 .run(indoc::indoc! {r#"
