@@ -44,6 +44,7 @@ mod checks_lock;
 mod ci_gate_fork;
 mod ci_gate_label;
 mod ci_gate_reminder;
+mod ci_ok;
 mod cla;
 mod cleanup_preview;
 mod code_check_analytics_proxy;
@@ -189,6 +190,11 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "connectors_e2e",
         file_name: "connectors_e2e.yml",
         render_yaml: || render_gh_workflow(connectors_e2e::connectors_e2e)(),
+    },
+    WorkflowFile {
+        slug: "ci_ok",
+        file_name: "ci-ok.yml",
+        render_yaml: || render_gh_workflow(ci_ok::ci_ok)(),
     },
     WorkflowFile {
         slug: "captcha_vision_lab",

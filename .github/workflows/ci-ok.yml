@@ -1,0 +1,19 @@
+# DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/ci_ok.rs
+name: ci-ok
+on:
+  merge_group: {}
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  ci-ok:
+    name: ci-ok
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report that nothing is verified yet
+        run: echo '::notice::ci-ok runs no checks on main yet.'
+        shell: bash

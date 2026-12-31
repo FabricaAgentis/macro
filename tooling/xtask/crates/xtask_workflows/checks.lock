@@ -59,6 +59,7 @@ check	ci-gate-fork.yml	request	Take a fork's CI request
 check	ci-gate-fork.yml	report	Report a fork's CI result
 check	ci-gate-label.yml	check	Check the label can start PR CI
 check	ci-gate-reminder.yml	remind	CI not run yet
+check	ci-ok.yml	ci-ok	ci-ok
 check	cla.yml	cla	CLA
 check	cleanup_preview.yml	cleanup	cleanup
 check	code_check_analytics_proxy.yml	test	Test
