@@ -53,7 +53,7 @@ impl<Keys> AgentUserApiKeys<Keys> {
 
 /// Configured users, or none (unchanged behaviour) when the value is unset,
 /// blank, or contains no valid Macro user id.
-fn parse_allowed_users(configured: Option<&str>) -> Vec<MacroUserIdStr<'static>> {
+pub(crate) fn parse_allowed_users(configured: Option<&str>) -> Vec<MacroUserIdStr<'static>> {
     let Some(value) = configured else {
         return Vec::new();
     };
@@ -104,6 +104,3 @@ impl<Keys: McpUserApiKeys> McpUserApiKeys for AgentUserApiKeys<Keys> {
         })
     }
 }
-
-#[cfg(test)]
-pub(crate) use parse_allowed_users as parse_allowed_user;
