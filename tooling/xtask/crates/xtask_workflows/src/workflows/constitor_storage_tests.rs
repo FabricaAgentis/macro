@@ -61,6 +61,16 @@ pub fn constitor_storage_tests() -> Workflow {
                         .run("cargo test -p documents --no-default-features --features ports,service,document_create --locked --lib")
                         .shell("bash"),
                 )
+                .add_step(steps::setup_bun_pinned())
+                .add_step(
+                    Step::new("Install JavaScript dependencies for agent_harness_service tests")
+                        .run(indoc::indoc! {r#"
+                            set -euo pipefail
+                            bun install --frozen-lockfile
+                            (cd packages/sdk && bun install --frozen-lockfile)
+                        "#})
+                        .shell("bash"),
+                )
                 .add_step(
                     Step::new("Test agent_harness_service public MCP agent keys")
                         .run(
