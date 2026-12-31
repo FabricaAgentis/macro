@@ -50,8 +50,7 @@ mod code_check_conventions;
 mod code_check_infra;
 pub mod composite;
 mod connectors_e2e;
-mod constitor_storage_services;
-mod constitor_storage_tests;
+mod constitor_ci;
 mod deploy_ai_editing_worker;
 mod deploy_all_services;
 mod deploy_analytics_proxy_dev;
@@ -186,9 +185,9 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         render_yaml: || render_gh_workflow(connectors_e2e::connectors_e2e)(),
     },
     WorkflowFile {
-        slug: "constitor_storage_tests",
-        file_name: "constitor-storage-tests.yml",
-        render_yaml: || render_gh_workflow(constitor_storage_tests::constitor_storage_tests)(),
+        slug: "constitor_ci",
+        file_name: "constitor-ci.yml",
+        render_yaml: || render_gh_workflow(constitor_ci::constitor_ci)(),
     },
     WorkflowFile {
         slug: "captcha_vision_lab",
@@ -260,13 +259,6 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         file_name: "code_check_analytics_proxy.yml",
         render_yaml: || {
             render_gh_workflow(code_check_analytics_proxy::code_check_analytics_proxy)()
-        },
-    },
-    WorkflowFile {
-        slug: "constitor_storage_services",
-        file_name: "constitor-storage-services.yml",
-        render_yaml: || {
-            render_gh_workflow(constitor_storage_services::constitor_storage_services)()
         },
     },
     WorkflowFile {
