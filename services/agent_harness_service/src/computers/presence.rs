@@ -4,7 +4,7 @@
 use harness_id::HarnessId;
 use sqlx::{PgPool, Postgres, Transaction};
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;
 
 pub(super) struct PresenceGuard {

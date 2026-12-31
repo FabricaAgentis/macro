@@ -69,6 +69,25 @@ fn storage_tests() -> Job {
                 .run("cargo test -p documents --no-default-features --features ports,service,document_create --locked --lib")
                 .shell("bash"),
         )
+        .add_step(steps::setup_bun_pinned())
+        .add_step(
+            Step::new("Install JavaScript dependencies for agent_harness_service tests")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    bun install --frozen-lockfile
+                    (cd packages/sdk && bun install --frozen-lockfile)
+                "#})
+                .shell("bash"),
+        )
+        .add_step(
+            Step::new("Test agent_harness_service public MCP agent keys")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    RUSTFLAGS='--cfg skip_sqlx_unit_tests' \
+                      cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture
+                "#})
+                .shell("bash"),
+        )
 }
 
 /// Compile check for the storage services and adapters.

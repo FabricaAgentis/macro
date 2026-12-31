@@ -6,10 +6,10 @@
 //! Macro API token.
 //!
 //! One exception, off by default: `MCP_USER_API_KEY_ALLOWED_USER` names one
-//! Macro user id whose own keys are accepted as well, so a gateway can hold
-//! that member's key server-side. Unset, empty or invalid keeps the
-//! behaviour above. Keys of every other user, and delegated
-//! account-manager keys, stay refused.
+//! or more Macro user ids (comma-separated) whose own keys are accepted as
+//! well, so a gateway can hold that member's key server-side. Unset, empty,
+//! or wholly invalid keeps the behaviour above. Keys of every other user,
+//! and delegated account-manager keys, stay refused.
 
 use std::{future::Future, pin::Pin};
 
@@ -21,16 +21,16 @@ use crate::anthropic_gateway::brain::BrainRollout;
 #[cfg(test)]
 mod test;
 
-/// Environment variable naming the one user whose own API keys the public
-/// MCP accepts besides agent teammates.
+/// Environment variable naming users whose own API keys the public MCP
+/// accepts besides agent teammates.
 pub(crate) const ALLOWED_USER_ENV: &str = "MCP_USER_API_KEY_ALLOWED_USER";
 
 /// User API keys of agent teammates with the rollout on, plus the own keys
-/// of the one configured user.
+/// of the configured users.
 pub(crate) struct AgentUserApiKeys<Keys> {
     keys: Keys,
     rollout: BrainRollout,
-    allowed_user: Option<MacroUserIdStr<'static>>,
+    allowed_users: Vec<MacroUserIdStr<'static>>,
 }
 
 impl<Keys> AgentUserApiKeys<Keys> {
@@ -46,27 +46,44 @@ impl<Keys> AgentUserApiKeys<Keys> {
         Self {
             keys,
             rollout,
-            allowed_user: parse_allowed_user(configured),
+            allowed_users: parse_allowed_users(configured),
         }
     }
 }
 
-/// The configured user, or `None` (unchanged behaviour) when the value is
-/// unset, blank, or not a Macro user id.
-fn parse_allowed_user(configured: Option<&str>) -> Option<MacroUserIdStr<'static>> {
-    let value = configured?.trim();
-    if value.is_empty() {
-        return None;
-    }
-    match MacroUserIdStr::try_from(value.to_owned()) {
-        Ok(user) => Some(user),
-        Err(_) => {
-            tracing::warn!(
-                "{ALLOWED_USER_ENV} is not a Macro user id; the public MCP keeps accepting agent teammate keys only"
-            );
-            None
+/// Configured users, or none (unchanged behaviour) when the value is unset,
+/// blank, or contains no valid Macro user id.
+pub(crate) fn parse_allowed_users(configured: Option<&str>) -> Vec<MacroUserIdStr<'static>> {
+    let Some(value) = configured else {
+        return Vec::new();
+    };
+    let mut users = Vec::new();
+    let mut saw_token = false;
+    let mut saw_invalid = false;
+    for part in value.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        saw_token = true;
+        match MacroUserIdStr::try_from(part.to_owned()) {
+            Ok(user) => users.push(user),
+            Err(_) => saw_invalid = true,
         }
     }
+    if !saw_token {
+        return Vec::new();
+    }
+    if users.is_empty() && saw_invalid {
+        tracing::warn!(
+            "{ALLOWED_USER_ENV} is not a Macro user id; the public MCP keeps accepting agent teammate keys only"
+        );
+    } else if saw_invalid {
+        tracing::warn!(
+            "{ALLOWED_USER_ENV} contains a token that is not a Macro user id; that token is ignored"
+        );
+    }
+    users
 }
 
 impl<Keys: McpUserApiKeys> McpUserApiKeys for AgentUserApiKeys<Keys> {
@@ -77,7 +94,7 @@ impl<Keys: McpUserApiKeys> McpUserApiKeys for AgentUserApiKeys<Keys> {
         Box::pin(async move {
             // Delegated account-manager keys are already refused by `keys`.
             let user = self.keys.user(key).await?;
-            if self.allowed_user.as_ref() == Some(&user) {
+            if self.allowed_users.iter().any(|allowed| allowed == &user) {
                 return Some(user);
             }
             if !self.rollout.enabled(&user).await {
