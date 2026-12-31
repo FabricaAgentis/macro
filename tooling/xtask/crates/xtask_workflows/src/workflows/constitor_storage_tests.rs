@@ -73,9 +73,11 @@ pub fn constitor_storage_tests() -> Workflow {
                 )
                 .add_step(
                     Step::new("Test agent_harness_service public MCP agent keys")
-                        .run(
-                            "cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture",
-                        )
+                        .run(indoc::indoc! {r#"
+                            set -euo pipefail
+                            RUSTFLAGS='--cfg skip_sqlx_unit_tests' \
+                              cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture
+                        "#})
                         .shell("bash"),
                 ),
         )

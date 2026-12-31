@@ -171,5 +171,5 @@ async fn team_crm_access(
         .await?)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;

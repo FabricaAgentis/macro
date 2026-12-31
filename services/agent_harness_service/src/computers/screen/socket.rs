@@ -31,7 +31,7 @@ use super::tunnel::{
 };
 use super::{MacrodConnection, Screens};
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;
 
 /// How often a viewer's access is checked again, and its socket marked as

@@ -30,7 +30,7 @@ use crate::captcha_gateway::SolveOutcome;
 
 pub(crate) mod pg;
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 pub(crate) mod test;
 
 /// The header naming the run a call or solve spends.

@@ -273,5 +273,5 @@ impl BrainAuthenticator for PgBrainAuthenticator {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;

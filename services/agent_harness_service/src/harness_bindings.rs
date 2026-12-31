@@ -27,7 +27,7 @@ use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Postgres};
 use tracing::Instrument as _;
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;
 
 /// How long a connection counts as live without a renewal. Three missed

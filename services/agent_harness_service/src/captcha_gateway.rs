@@ -40,7 +40,7 @@ mod solves;
 pub(crate) use capsolver::Capsolver;
 pub(crate) use solves::{KeptOutcome, SolveLimits, SolveOutcome, VendorErrorKind};
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;
 
 /// Largest request body; a challenge is a URL and a few short strings.

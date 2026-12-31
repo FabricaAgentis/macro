@@ -39,7 +39,7 @@ use usage::{Observed, SseUsage};
 
 mod usage;
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;
 
 /// Fireworks' inference API root.

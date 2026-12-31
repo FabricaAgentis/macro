@@ -204,5 +204,5 @@ fn unique_handle(name: &str, taken: &HashSet<String>) -> String {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(skip_sqlx_unit_tests)))]
 mod test;

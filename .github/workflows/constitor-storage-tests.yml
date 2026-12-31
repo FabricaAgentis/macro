@@ -63,7 +63,10 @@ jobs:
           (cd packages/sdk && bun install --frozen-lockfile)
         shell: bash
       - name: Test agent_harness_service public MCP agent keys
-        run: cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture
+        run: |
+          set -euo pipefail
+          RUSTFLAGS='--cfg skip_sqlx_unit_tests' \
+            cargo test -p agent_harness_service public_mcp::agent_keys -- --nocapture
         shell: bash
 concurrency:
   group: constitor-storage-tests-${{ github.ref }}
