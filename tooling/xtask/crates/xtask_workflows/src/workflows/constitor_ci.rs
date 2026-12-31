@@ -104,7 +104,9 @@ fn harness_postgres_tests() -> Job {
         .name("agent_harness_service Postgres tests")
         .runs_on(runners::GITHUB_LINUX)
         .timeout_minutes(120u32)
-        .add_env(("SQLX_OFFLINE", "true"))
+        // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
+        // test job compiles against live Postgres after migrations (same as
+        // `code_check_cloud_storage` test job).
         .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
         .add_env(("CARGO_INCREMENTAL", "0"))
         .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
