@@ -60,6 +60,7 @@ async fn a_person_or_an_agent_with_the_rollout_off_for_its_creator_is_refused() 
 }
 
 const CONFIGURED: &str = "macro|configured-member@example.com";
+const CONFIGURED_TWO: &str = "macro|second-configured@example.com";
 const OTHER: &str = "macro|other-person@example.com";
 
 fn configured_keys(configured: Option<&str>) -> AgentUserApiKeys<KeysOf> {
@@ -96,6 +97,15 @@ async fn another_users_key_is_refused_when_a_user_is_configured() {
 }
 
 #[tokio::test]
+async fn several_configured_users_accept_only_their_own_keys() {
+    let configured = format!("{CONFIGURED}, {CONFIGURED_TWO}, , ");
+    let keys = configured_keys(Some(&configured));
+    assert_eq!(keys.user(CONFIGURED).await, Some(user(CONFIGURED)));
+    assert_eq!(keys.user(CONFIGURED_TWO).await, Some(user(CONFIGURED_TWO)));
+    assert_eq!(keys.user(OTHER).await, None);
+}
+
+#[tokio::test]
 async fn an_invalid_configuration_keeps_the_previous_behaviour() {
     for invalid in ["not-a-user-id", "macro|", "@example.com", "macro|a|b"] {
         assert_eq!(configured_keys(Some(invalid)).user(CONFIGURED).await, None);
@@ -103,8 +113,15 @@ async fn an_invalid_configuration_keeps_the_previous_behaviour() {
     }
     // Agent teammates with the rollout on still sign in.
     let mut keys = keys(true);
-    keys.allowed_user = parse_allowed_user(Some("not-a-user-id"));
+    keys.allowed_users = parse_allowed_user(Some("not-a-user-id"));
     assert_eq!(keys.user(AGENT).await, Some(user(AGENT)));
+    // A valid id before an invalid token still allows that user.
+    assert_eq!(
+        configured_keys(Some(&format!("{CONFIGURED}, not-a-user-id")))
+            .user(CONFIGURED)
+            .await,
+        Some(user(CONFIGURED))
+    );
 }
 
 /// Delegated account-manager keys resolve to nobody in the shared authorizer.
@@ -129,9 +146,9 @@ async fn a_delegated_account_manager_key_is_refused_for_the_configured_user() {
 #[tokio::test]
 async fn agent_teammates_keep_signing_in_when_a_user_is_configured() {
     let mut with_agent = keys(true);
-    with_agent.allowed_user = parse_allowed_user(Some(CONFIGURED));
+    with_agent.allowed_users = parse_allowed_user(Some(CONFIGURED));
     assert_eq!(with_agent.user(AGENT).await, Some(user(AGENT)));
     let mut without_rollout = keys(false);
-    without_rollout.allowed_user = parse_allowed_user(Some(CONFIGURED));
+    without_rollout.allowed_users = parse_allowed_user(Some(CONFIGURED));
     assert_eq!(without_rollout.user(AGENT).await, None);
 }
