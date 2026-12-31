@@ -6055,10 +6055,6 @@ export type CreateWebhookResponse = {
      */
     filters: Vec;
     /**
-     * Custom delivery headers, after decryption by the repository.
-     */
-    headers: BTreeMap;
-    /**
      * Webhook id.
      */
     id: String;
@@ -14496,7 +14492,8 @@ export type ListDatabaseWebhooksResponse = {
  */
 export type ListWebhooksResponse = {
     /**
-     * The caller's webhooks, newest first. Signing secrets are omitted.
+     * The caller's webhooks, newest first. Signing secrets and custom headers
+     * are omitted.
      */
     webhooks: Array<Webhook>;
 };
@@ -25508,10 +25505,6 @@ export type Webhook = {
      * Typed filters used to match events and optional entity ids.
      */
     filters: Vec;
-    /**
-     * Custom delivery headers, after decryption by the repository.
-     */
-    headers: BTreeMap;
     /**
      * Webhook id.
      */

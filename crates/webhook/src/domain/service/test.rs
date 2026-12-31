@@ -20,6 +20,7 @@ use tokio::sync::Mutex;
 #[derive(Debug, Default)]
 struct RepoState {
     team_workspace_id: Option<String>,
+    owned_team_workspace_id: Option<String>,
     webhook: Option<Webhook>,
     validation_updates: Vec<bool>,
     create_fails: bool,
@@ -45,6 +46,12 @@ impl FakeRepo {
         state.webhook = Some(webhook);
         state.team_workspace_id = team_workspace_id;
         drop(state);
+        repo
+    }
+
+    async fn with_owned_team(webhook: Webhook, team_workspace_id: &str) -> Self {
+        let repo = Self::with_webhook(webhook, Some(team_workspace_id.to_string())).await;
+        repo.state.lock().await.owned_team_workspace_id = Some(team_workspace_id.to_string());
         repo
     }
 
@@ -243,6 +250,15 @@ impl WebhookRepo for FakeRepo {
         webhook.is_valid = is_valid;
         webhook.updated_at += chrono::Duration::seconds(1);
         Ok(Some(webhook.clone()))
+    }
+
+    async fn user_owns_team(
+        &self,
+        _user_id: MacroUserIdStr<'static>,
+        workspace_id: &str,
+    ) -> Result<bool, Self::Err> {
+        let state = self.state.lock().await;
+        Ok(state.owned_team_workspace_id.as_deref() == Some(workspace_id))
     }
 
     async fn get_user_team_workspace_id(
@@ -1113,7 +1129,7 @@ async fn filter_with_valid_ids_is_accepted() {
 async fn validate_publishes_success_when_persisted_validity_is_unchanged() {
     let mut webhook = existing_webhook();
     webhook.workspace_id = "team_workspace".to_string();
-    let repo = FakeRepo::with_webhook(webhook, Some("team_workspace".to_string())).await;
+    let repo = FakeRepo::with_owned_team(webhook, "team_workspace").await;
     let event_broker = TestEventBroker::default();
     let published = event_broker.published();
     let service =
@@ -1309,7 +1325,7 @@ async fn validate_succeeds_when_event_scheduling_fails() {
 async fn delete_publishes_event_after_soft_deletion() {
     let mut webhook = existing_webhook();
     webhook.workspace_id = "team_workspace".to_string();
-    let repo = FakeRepo::with_webhook(webhook, Some("team_workspace".to_string())).await;
+    let repo = FakeRepo::with_owned_team(webhook, "team_workspace").await;
     let event_broker = TestEventBroker::default();
     let published = event_broker.published();
     let service =
@@ -1426,4 +1442,84 @@ async fn delete_succeeds_when_event_scheduling_fails() {
         .delete_webhook(caller(), "wh_test".to_string())
         .await
         .expect("event scheduling must not fail webhook deletion");
+}
+
+#[tokio::test]
+async fn team_member_reads_but_cannot_manage_team_webhooks() {
+    let mut webhook = existing_webhook();
+    webhook.workspace_id = "team_workspace".to_string();
+    webhook.headers = BTreeMap::from([("x-private".to_string(), "stored".to_string())]);
+    let endpoint_url = webhook.endpoint_url.clone();
+    let repo = FakeRepo::with_webhook(webhook, Some("team_workspace".to_string())).await;
+    let event_broker = TestEventBroker::default();
+    let published = event_broker.published();
+    let service =
+        WebhookServiceImpl::new(repo.clone(), FakeValidationClient::default(), event_broker);
+
+    let mut create = create_request();
+    create.scope = WebhookScope::Team;
+    let mut patch = patch_request();
+    patch.endpoint_url = Some("https://elsewhere.example.com/webhook".to_string());
+
+    assert!(matches!(
+        service.create_webhook(caller(), create).await,
+        Err(WebhookError::Unauthorized)
+    ));
+    assert!(matches!(
+        service
+            .patch_webhook(caller(), "wh_test".to_string(), patch)
+            .await,
+        Err(WebhookError::Unauthorized)
+    ));
+    assert!(matches!(
+        service
+            .validate_webhook(caller(), "wh_test".to_string())
+            .await,
+        Err(WebhookError::Unauthorized)
+    ));
+    assert!(matches!(
+        service
+            .delete_webhook(caller(), "wh_test".to_string())
+            .await,
+        Err(WebhookError::Unauthorized)
+    ));
+    assert!(
+        service
+            .get_webhook(caller(), "wh_test".to_string())
+            .await
+            .is_ok()
+    );
+
+    let state = repo.state.lock().await;
+    let stored = state.webhook.as_ref().unwrap();
+    assert_eq!(stored.endpoint_url, endpoint_url);
+    assert_eq!(stored.deleted_at, None);
+    assert!(state.validation_updates.is_empty());
+    assert!(published.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn team_owner_patch_without_headers_keeps_them() {
+    let mut webhook = existing_webhook();
+    webhook.workspace_id = "team_workspace".to_string();
+    webhook.headers = BTreeMap::from([("x-private".to_string(), "stored".to_string())]);
+    let repo = FakeRepo::with_owned_team(webhook, "team_workspace").await;
+    let service = WebhookServiceImpl::new(
+        repo.clone(),
+        FakeValidationClient::default(),
+        NoopMacroEventBroker,
+    );
+    let mut patch = patch_request();
+    patch.endpoint_url = Some("https://elsewhere.example.com/webhook".to_string());
+
+    service
+        .patch_webhook(caller(), "wh_test".to_string(), patch)
+        .await
+        .unwrap();
+
+    let state = repo.state.lock().await;
+    assert_eq!(
+        state.webhook.as_ref().unwrap().headers,
+        BTreeMap::from([("x-private".to_string(), "stored".to_string())])
+    );
 }

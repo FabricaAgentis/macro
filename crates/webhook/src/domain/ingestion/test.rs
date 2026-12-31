@@ -405,6 +405,14 @@ impl WebhookRepo for MockRepository {
         unimplemented!("not used by webhook event ingestion")
     }
 
+    async fn user_owns_team(
+        &self,
+        _user_id: MacroUserIdStr<'static>,
+        _workspace_id: &str,
+    ) -> Result<bool, Self::Err> {
+        unimplemented!("not used by webhook event ingestion")
+    }
+
     async fn get_user_team_workspace_id(
         &self,
         _user_id: MacroUserIdStr<'static>,

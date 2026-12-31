@@ -326,6 +326,45 @@ where
 
         Ok(webhook)
     }
+
+    /// Members see their team's webhooks, but only the team owner manages them:
+    /// whoever can repoint a webhook receives its write-only headers. A personal
+    /// workspace is managed by its user.
+    async fn require_workspace_manager(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        workspace_id: &str,
+    ) -> Result<(), WebhookError> {
+        if workspace_id == caller.as_ref() {
+            return Ok(());
+        }
+
+        let owns_team = self
+            .repo
+            .user_owns_team(caller, workspace_id)
+            .await
+            .map_err(|err| WebhookError::Repo(err.into()))?;
+
+        if !owns_team {
+            return Err(WebhookError::Unauthorized);
+        }
+
+        Ok(())
+    }
+
+    async fn load_manageable_webhook(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        webhook_id: WebhookId,
+    ) -> Result<Webhook, WebhookError> {
+        let webhook = self
+            .load_authorized_webhook(caller.clone(), webhook_id)
+            .await?;
+        self.require_workspace_manager(caller, &webhook.workspace_id)
+            .await?;
+
+        Ok(webhook)
+    }
 }
 
 impl<R, V, B> WebhookService for WebhookServiceImpl<R, V, B>
@@ -343,6 +382,8 @@ where
 
         let workspace_id = self
             .workspace_id_for_scope(caller.clone(), request.scope)
+            .await?;
+        self.require_workspace_manager(caller.clone(), &workspace_id)
             .await?;
         let created_by_user_id = caller.clone();
         let mut header_names = request.headers.as_ref().map_or_else(Vec::new, |headers| {
@@ -417,7 +458,7 @@ where
         request: PatchWebhookRequest,
     ) -> Result<Webhook, WebhookError> {
         let webhook = self
-            .load_authorized_webhook(caller.clone(), webhook_id.clone())
+            .load_manageable_webhook(caller.clone(), webhook_id.clone())
             .await?;
         validate_patch_request(&request, self.endpoint_scheme_policy)?;
 
@@ -472,7 +513,7 @@ where
         webhook_id: WebhookId,
     ) -> Result<ValidateWebhookResponse, WebhookError> {
         let webhook = self
-            .load_authorized_webhook(caller.clone(), webhook_id.clone())
+            .load_manageable_webhook(caller.clone(), webhook_id.clone())
             .await?;
         let workspace_id = webhook.workspace_id.clone();
         let result = self
@@ -508,7 +549,7 @@ where
         webhook_id: WebhookId,
     ) -> Result<(), WebhookError> {
         let webhook = self
-            .load_authorized_webhook(caller.clone(), webhook_id)
+            .load_manageable_webhook(caller.clone(), webhook_id)
             .await?;
 
         self.repo

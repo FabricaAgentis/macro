@@ -449,7 +449,9 @@ pub struct Webhook {
     /// creation exposes it separately through [`CreateWebhookResponse`].
     #[serde(default, skip_serializing)]
     pub signing_secret: String,
-    /// Custom delivery headers, after decryption by the repository.
+    /// Custom delivery headers, after decryption by the repository. Write-only:
+    /// they carry receiver credentials, so no API response includes them.
+    #[serde(default, skip_serializing)]
     pub headers: WebhookHeaders,
     /// Webhook lifecycle status.
     pub status: WebhookStatus,
@@ -486,8 +488,6 @@ pub struct CreateWebhookResponse {
     pub endpoint_url: String,
     /// Signing secret used to verify webhook delivery signatures.
     pub signing_secret: String,
-    /// Custom delivery headers, after decryption by the repository.
-    pub headers: WebhookHeaders,
     /// Webhook lifecycle status.
     pub status: WebhookStatus,
     /// Whether the current endpoint configuration has passed validation.
@@ -513,7 +513,6 @@ impl From<Webhook> for CreateWebhookResponse {
             name: webhook.name,
             endpoint_url: webhook.endpoint_url,
             signing_secret: webhook.signing_secret,
-            headers: webhook.headers,
             status: webhook.status,
             is_valid: webhook.is_valid,
             created_by_user_id: webhook.created_by_user_id,
@@ -531,7 +530,8 @@ impl From<Webhook> for CreateWebhookResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
 pub struct ListWebhooksResponse {
-    /// The caller's webhooks, newest first. Signing secrets are omitted.
+    /// The caller's webhooks, newest first. Signing secrets and custom headers
+    /// are omitted.
     pub webhooks: Vec<Webhook>,
 }
 

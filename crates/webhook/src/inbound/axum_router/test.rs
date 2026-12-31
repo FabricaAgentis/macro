@@ -716,3 +716,50 @@ fn webhook() -> Webhook {
 fn user_id() -> &'static str {
     "macro|webhook-test@example.com"
 }
+
+#[tokio::test]
+async fn no_response_includes_custom_header_values() {
+    let mut secret_webhook = webhook();
+    secret_webhook.headers = [("x-private".to_string(), "stored-header-value".to_string())].into();
+
+    for (method, uri, body, response) in [
+        (
+            "POST",
+            "/webhooks",
+            create_body(),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+        (
+            "GET",
+            "/webhooks",
+            json!({}),
+            ServiceResponse::List(ListWebhooksResponse {
+                webhooks: vec![secret_webhook.clone()],
+            }),
+        ),
+        (
+            "GET",
+            "/webhooks/wh_123",
+            json!({}),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+        (
+            "PATCH",
+            "/webhooks/wh_123",
+            json!({"name": "Renamed"}),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+    ] {
+        let service = FakeService::default();
+        service.set_response(Ok(response));
+        let response = send(service, FakeRateLimiter::default(), method, uri, body).await;
+
+        assert!(response.status().is_success(), "{method} {uri}");
+        let body = response_json(response).await.to_string();
+        assert!(!body.contains("headers"), "{method} {uri}: {body}");
+        assert!(
+            !body.contains("stored-header-value"),
+            "{method} {uri}: {body}"
+        );
+    }
+}
