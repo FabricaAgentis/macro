@@ -311,6 +311,7 @@ jobs:
             sleep 1
           done
           docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"
       - name: prepare test databases
         run: |
           set -euo pipefail
@@ -347,7 +348,7 @@ jobs:
           }
           run_pkg_tests -p macro_authorization --features postgres --locked
           run_pkg_tests -p agent_session --locked -- --test-threads 4
-          run_pkg_tests -p agent_harness --locked
+          run_pkg_tests -p agent_harness --locked -- --test-threads 1
         shell: bash
       - name: Test agent_harness_service and document_storage_service
         run: |
