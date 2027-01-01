@@ -1359,7 +1359,7 @@ desktop and mobile and contains:
   runtime. Saving an agent configuration enables it regardless of harness.
 - **Ownership → Mentionable**: lets teammates find and @mention the bot and
   creates it under team ownership. With the switch off, the creator owns it.
-  Only team admins and owners can enable this option.
+  Only the team owner can enable this option.
 
 Open an existing bot to edit its profile, channels, and tokens. Its Agent control
 also lives under a collapsed **Advanced** section. Verify that expanding and

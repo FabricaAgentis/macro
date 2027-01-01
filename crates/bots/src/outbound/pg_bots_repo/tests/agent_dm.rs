@@ -138,17 +138,18 @@ pub(super) async fn insert_direct_conversation(
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
 async fn persona_tokens_cannot_post_into_a_direct_conversation(pool: PgPool) -> anyhow::Result<()> {
     let team_id = macro_uuid::generate_uuid_v7();
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
     let service = service(&pool);
     let mut request = create_agent_req("dm-token", AgentChannelScope::All);
     request.team_id = Some(team_id);
-    let agent = service.create_agent(user_id(TEAM_ADMIN), request).await?;
+    let agent = service.create_agent(user_id(TEAM_OWNER), request).await?;
     let shared_channel_id = Uuid::new_v4();
     insert_channel(&pool, shared_channel_id).await?;
     service
         .add_bot_to_channel(
-            channel_member_receipt(TEAM_MEMBER, shared_channel_id),
+            channel_member_receipt(TEAM_OWNER, shared_channel_id),
             agent.bot.id,
         )
         .await?;
@@ -156,7 +157,7 @@ async fn persona_tokens_cannot_post_into_a_direct_conversation(pool: PgPool) -> 
     insert_direct_conversation(&pool, conversation_id, TEAM_ADMIN, agent.bot.id).await?;
     let token = service
         .create_token(
-            user_id(TEAM_MEMBER),
+            user_id(TEAM_OWNER),
             agent.bot.id,
             CreateBotTokenRequest {
                 label: None,
@@ -186,17 +187,18 @@ async fn persona_bot_tokens_cannot_post_into_a_direct_conversation(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = macro_uuid::generate_uuid_v7();
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
     let service = service(&pool);
     let mut request = create_agent_req("dm-bot-token", AgentChannelScope::All);
     request.team_id = Some(team_id);
-    let agent = service.create_agent(user_id(TEAM_ADMIN), request).await?;
+    let agent = service.create_agent(user_id(TEAM_OWNER), request).await?;
     let shared_channel_id = Uuid::new_v4();
     insert_channel(&pool, shared_channel_id).await?;
     service
         .add_bot_to_channel(
-            channel_member_receipt(TEAM_MEMBER, shared_channel_id),
+            channel_member_receipt(TEAM_OWNER, shared_channel_id),
             agent.bot.id,
         )
         .await?;
@@ -204,7 +206,7 @@ async fn persona_bot_tokens_cannot_post_into_a_direct_conversation(
     insert_direct_conversation(&pool, conversation_id, TEAM_ADMIN, agent.bot.id).await?;
     let token = service
         .create_token(
-            user_id(TEAM_MEMBER),
+            user_id(TEAM_OWNER),
             agent.bot.id,
             CreateBotTokenRequest {
                 label: None,
@@ -240,19 +242,19 @@ async fn editing_a_team_persona_leaves_its_direct_conversations_alone(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = macro_uuid::generate_uuid_v7();
-    insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
     let service = service(&pool);
     let mut request = create_agent_req("dm-edit", AgentChannelScope::All);
     request.team_id = Some(team_id);
-    let agent = service.create_agent(user_id(TEAM_ADMIN), request).await?;
+    let agent = service.create_agent(user_id(TEAM_OWNER), request).await?;
     let conversation_id = Uuid::new_v4();
     insert_direct_conversation(&pool, conversation_id, TEAM_MEMBER, agent.bot.id).await?;
 
     // A patch that names no channels keeps an everywhere persona valid.
     let patched = service
         .patch_agent(
-            user_id(TEAM_ADMIN),
+            user_id(TEAM_OWNER),
             agent.bot.id,
             PatchAgentRequest {
                 instructions: Some("Answer briefly.".to_string()),
@@ -265,15 +267,15 @@ async fn editing_a_team_persona_leaves_its_direct_conversations_alone(
     // Narrowing it to the editor's channel needs nothing of the teammate's
     // conversation, and does not end it.
     let channel_id = Uuid::new_v4();
-    insert_channel_member(&pool, channel_id, TEAM_ADMIN).await?;
+    insert_channel_member(&pool, channel_id, TEAM_OWNER).await?;
     let mut update = update_agent_req("dm-edit", AgentChannelScope::Selected);
     update.team_id = Some(team_id);
     update.channel_ids = vec![channel_id];
     let updated = service
-        .update_agent(user_id(TEAM_ADMIN), agent.bot.id, update)
+        .update_agent(user_id(TEAM_OWNER), agent.bot.id, update)
         .await?;
     assert_eq!(updated.channel_ids, vec![channel_id]);
-    let listed = service.list_agents(user_id(TEAM_ADMIN)).await?;
+    let listed = service.list_agents(user_id(TEAM_OWNER)).await?;
     assert_eq!(
         listed
             .iter()
@@ -290,7 +292,7 @@ async fn editing_a_team_persona_leaves_its_direct_conversations_alone(
     // to remove it from.
     let channels = service
         .list_bot_channels(
-            BotChannelListCaller::User(user_id(TEAM_ADMIN)),
+            BotChannelListCaller::User(user_id(TEAM_OWNER)),
             agent.bot.id,
         )
         .await?;
@@ -303,7 +305,7 @@ async fn editing_a_team_persona_leaves_its_direct_conversations_alone(
     );
     assert!(matches!(
         service
-            .remove_bot_from_channel(user_id(TEAM_ADMIN), conversation_id, agent.bot.id)
+            .remove_bot_from_channel(user_id(TEAM_OWNER), conversation_id, agent.bot.id)
             .await,
         Err(BotError::NotFound(_))
     ));

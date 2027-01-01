@@ -23,6 +23,7 @@ mod agent_dm;
 mod agent_enabled;
 mod channel_announcements;
 mod profile_fanout;
+mod team_owner;
 
 const USER_OWNER: &str = "macro|bot-owner@example.com";
 const USER_OTHER: &str = "macro|bot-other@example.com";
@@ -1133,15 +1134,15 @@ fn agent_mcp_servers_serialize_as_a_tagged_union() {
 }
 
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
-async fn team_member_creator_can_change_agent_share_between_private_and_team(
+async fn team_owner_creator_can_change_agent_share_between_private_and_team(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = Uuid::new_v4();
-    insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     let service = service(&pool);
     let created = service
         .create_agent(
-            user_id(TEAM_MEMBER),
+            user_id(TEAM_OWNER),
             create_agent_req("share-fixer", AgentChannelScope::All),
         )
         .await?;
@@ -1149,55 +1150,55 @@ async fn team_member_creator_can_change_agent_share_between_private_and_team(
     let mut make_team = update_agent_req("share-fixer", AgentChannelScope::All);
     make_team.team_id = Some(team_id);
     let team_agent = service
-        .update_agent(user_id(TEAM_MEMBER), created.bot.id, make_team)
+        .update_agent(user_id(TEAM_OWNER), created.bot.id, make_team)
         .await?;
     assert_eq!(team_agent.bot.owner, Some(BotOwner::Team { team_id }));
 
     let make_private = update_agent_req("share-fixer", AgentChannelScope::All);
     let private_agent = service
-        .update_agent(user_id(TEAM_MEMBER), created.bot.id, make_private)
+        .update_agent(user_id(TEAM_OWNER), created.bot.id, make_private)
         .await?;
     assert_eq!(
         private_agent.bot.owner,
         Some(BotOwner::User {
-            user_id: TEAM_MEMBER.to_string(),
+            user_id: TEAM_OWNER.to_string(),
         })
     );
     Ok(())
 }
 
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
-async fn team_member_can_update_team_agent_but_cannot_make_it_private(
+async fn team_owner_can_update_a_members_team_agent_but_cannot_make_it_private(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = Uuid::new_v4();
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
-    insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     let service = service(&pool);
     let mut create = create_agent_req("team-fixer", AgentChannelScope::All);
     create.team_id = Some(team_id);
     let created = service.create_agent(user_id(TEAM_ADMIN), create).await?;
 
-    let mut update = update_agent_req("changed-by-member", AgentChannelScope::All);
+    let mut update = update_agent_req("changed-by-owner", AgentChannelScope::All);
     update.team_id = Some(team_id);
     let updated = service
-        .update_agent(user_id(TEAM_MEMBER), created.bot.id, update)
+        .update_agent(user_id(TEAM_OWNER), created.bot.id, update)
         .await?;
-    assert_eq!(updated.bot.handle, "changed-by-member");
+    assert_eq!(updated.bot.handle, "changed-by-owner");
     assert_eq!(updated.bot.owner, Some(BotOwner::Team { team_id }));
 
     let error = service
         .update_agent(
-            user_id(TEAM_MEMBER),
+            user_id(TEAM_OWNER),
             created.bot.id,
-            update_agent_req("made-private-by-member", AgentChannelScope::All),
+            update_agent_req("made-private-by-owner", AgentChannelScope::All),
         )
         .await
         .expect_err("only the creator may make a team agent private");
     assert!(matches!(error, BotError::Unauthorized));
 
     let listed = service.list_agents(user_id(TEAM_ADMIN)).await?;
-    assert_eq!(listed[0].bot.handle, "changed-by-member");
+    assert_eq!(listed[0].bot.handle, "changed-by-owner");
     assert_eq!(listed[0].bot.owner, Some(BotOwner::Team { team_id }));
     Ok(())
 }
@@ -1330,20 +1331,25 @@ async fn patch_bot_toggles_has_agent_and_leaves_it_unchanged_when_omitted(
 }
 
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
-async fn create_team_owned_bot_requires_team_admin_or_owner(pool: PgPool) -> anyhow::Result<()> {
+async fn create_team_owned_bot_requires_the_team_owner(pool: PgPool) -> anyhow::Result<()> {
     let service = service(&pool);
     let team_id = Uuid::new_v4();
     insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
 
-    for (creator, handle) in [(TEAM_OWNER, "team-owner"), (TEAM_ADMIN, "team-admin")] {
-        let mut req = create_req(handle);
-        req.team_id = Some(team_id);
+    let mut req = create_req("team-owner");
+    req.team_id = Some(team_id);
+    let bot = service.create_bot(user_id(TEAM_OWNER), req).await?;
+    assert_eq!(bot.owner, Some(BotOwner::Team { team_id }));
 
-        let bot = service.create_bot(user_id(creator), req).await?;
-        assert_eq!(bot.owner, Some(BotOwner::Team { team_id }));
-    }
+    let mut req = create_req("team-admin");
+    req.team_id = Some(team_id);
+    let err = service
+        .create_bot(user_id(TEAM_ADMIN), req)
+        .await
+        .expect_err("a team admin must not create a team-owned bot");
+    assert!(matches!(err, BotError::Unauthorized));
 
     let mut req = create_req("team-member");
     req.team_id = Some(team_id);
@@ -1370,16 +1376,16 @@ async fn team_admins_can_delete_agents_but_not_other_team_bots(pool: PgPool) -> 
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
 
-    let mut admin_bot_request = create_req("admin-team-bot");
-    admin_bot_request.team_id = Some(team_id);
-    let admin_bot = service
-        .create_bot(user_id(TEAM_ADMIN), admin_bot_request)
+    let mut first_bot_request = create_req("first-team-bot");
+    first_bot_request.team_id = Some(team_id);
+    let first_bot = service
+        .create_bot(user_id(TEAM_OWNER), first_bot_request)
         .await?;
 
-    let member_delete = service.delete_bot(user_id(TEAM_MEMBER), admin_bot.id).await;
+    let member_delete = service.delete_bot(user_id(TEAM_MEMBER), first_bot.id).await;
     assert!(matches!(member_delete, Err(BotError::Unauthorized)));
     service
-        .delete_bot(user_id(TEAM_OWNER), admin_bot.id)
+        .delete_bot(user_id(TEAM_OWNER), first_bot.id)
         .await?;
 
     let mut owner_bot_request = create_req("owner-team-bot");
@@ -1424,12 +1430,13 @@ async fn team_admins_can_delete_agents_but_not_other_team_bots(pool: PgPool) -> 
 }
 
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
-async fn create_team_owned_channel_scoped_bot_requires_team_admin(
+async fn create_team_owned_channel_scoped_bot_requires_the_team_owner(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let service = service(&pool);
     let team_id = Uuid::new_v4();
     let channel_id = Uuid::new_v4();
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
     insert_channel(&pool, channel_id).await?;
@@ -1443,8 +1450,14 @@ async fn create_team_owned_channel_scoped_bot_requires_team_admin(
         .expect_err("ordinary team member must not create a team-owned channel-scoped bot");
     assert!(matches!(err, BotError::Unauthorized));
 
+    let err = service
+        .create_channel_scoped_bot(user_id(TEAM_ADMIN), channel_id, req.clone())
+        .await
+        .expect_err("a team admin must not create a team-owned channel-scoped bot");
+    assert!(matches!(err, BotError::Unauthorized));
+
     let created = service
-        .create_channel_scoped_bot(user_id(TEAM_ADMIN), channel_id, req)
+        .create_channel_scoped_bot(user_id(TEAM_OWNER), channel_id, req)
         .await?;
     assert_eq!(created.bot.owner, Some(BotOwner::Team { team_id }));
 
@@ -1847,11 +1860,11 @@ async fn lifecycle_creation_publishes_exact_sanitized_events(pool: PgPool) -> an
         .await?;
 
     let team_id = Uuid::new_v4();
-    insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     let mut team_request = create_req("event-team");
     team_request.team_id = Some(team_id);
     let team_bot = service
-        .create_bot(user_id(TEAM_ADMIN), team_request)
+        .create_bot(user_id(TEAM_OWNER), team_request)
         .await?;
 
     let channel_id = Uuid::new_v4();
@@ -1895,7 +1908,7 @@ async fn lifecycle_creation_publishes_exact_sanitized_events(pool: PgPool) -> an
             "handle": team_bot.handle,
             "description": team_bot.description,
             "avatar_url": team_bot.avatar_url,
-            "created_by_user_id": TEAM_ADMIN,
+            "created_by_user_id": TEAM_OWNER,
             "channel_id": null,
             "created_at": team_bot.created_at,
         }),
@@ -1929,13 +1942,13 @@ async fn patch_and_delete_publish_requested_fields_and_team_owner(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = Uuid::new_v4();
-    insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     let broker = RecordingEventBroker::default();
     let service = recording_service(&pool, broker.clone());
     let mut create_request = create_req("event-mutations");
     create_request.team_id = Some(team_id);
     let bot = service
-        .create_bot(user_id(TEAM_ADMIN), create_request)
+        .create_bot(user_id(TEAM_OWNER), create_request)
         .await?;
     broker.clear();
 
@@ -1947,7 +1960,7 @@ async fn patch_and_delete_publish_requested_fields_and_team_owner(
         has_agent: None,
     };
     let patched = service
-        .patch_bot(user_id(TEAM_ADMIN), bot.id, patch_request)
+        .patch_bot(user_id(TEAM_OWNER), bot.id, patch_request)
         .await?;
 
     let events = broker.events();
@@ -1959,7 +1972,7 @@ async fn patch_and_delete_publish_requested_fields_and_team_owner(
         json!({
             "bot_id": bot.id,
             "owner": { "type": "team", "team_id": team_id },
-            "actor_user_id": TEAM_ADMIN,
+            "actor_user_id": TEAM_OWNER,
             "name": "Renamed alerts",
             "handle": null,
             "description": "Replacement description",
@@ -1970,7 +1983,7 @@ async fn patch_and_delete_publish_requested_fields_and_team_owner(
     assert_no_token_material(&events[0].payload, None);
 
     broker.clear();
-    service.delete_bot(user_id(TEAM_ADMIN), bot.id).await?;
+    service.delete_bot(user_id(TEAM_OWNER), bot.id).await?;
     let events = broker.events();
     assert_eq!(events.len(), 1);
     assert_event(
@@ -1980,7 +1993,7 @@ async fn patch_and_delete_publish_requested_fields_and_team_owner(
         json!({
             "bot_id": bot.id,
             "owner": { "type": "team", "team_id": team_id },
-            "actor_user_id": TEAM_ADMIN,
+            "actor_user_id": TEAM_OWNER,
         }),
     );
     assert_no_token_material(&events[0].payload, None);
@@ -2431,7 +2444,7 @@ async fn team_harnesses_back_member_agents_but_not_team_agents_on_private_harnes
     let mut team_agent = macrod_agent_req("team-on-team-harness", Some(team_harness));
     team_agent.team_id = Some(team_id);
     let team_agent = service
-        .create_agent(user_id(TEAM_MEMBER), team_agent)
+        .create_agent(user_id(TEAM_OWNER), team_agent)
         .await?;
     assert_eq!(team_agent.harness_id, Some(team_harness));
 
@@ -2450,7 +2463,7 @@ async fn team_harnesses_back_member_agents_but_not_team_agents_on_private_harnes
     let mut team_on_private = macrod_agent_req("team-on-private-harness", Some(private_harness));
     team_on_private.team_id = Some(team_id);
     let team_on_private = service
-        .create_agent(user_id(TEAM_MEMBER), team_on_private)
+        .create_agent(user_id(TEAM_OWNER), team_on_private)
         .await;
     assert!(matches!(team_on_private, Err(BotError::Unauthorized)));
 
@@ -2484,7 +2497,7 @@ async fn team_harnesses_back_member_agents_but_not_team_agents_on_private_harnes
     let mut team_on_shared = macrod_agent_req("team-on-shared-harness", Some(shared_harness));
     team_on_shared.team_id = Some(team_id);
     let team_on_shared = service
-        .create_agent(user_id(TEAM_MEMBER), team_on_shared)
+        .create_agent(user_id(TEAM_OWNER), team_on_shared)
         .await;
     assert!(matches!(team_on_shared, Err(BotError::Unauthorized)));
 

@@ -21,7 +21,7 @@ export type CreateBotOptions = {
   description?: string;
   /** Profile picture URL, such as a Macro static-file URL. */
   avatarUrl?: string;
-  /** Owning team; omit for a bot owned by the caller. Requires team admin or owner. */
+  /** Owning team; omit for a bot owned by the caller. Requires being the team owner. */
   team?: Team;
   /** Whether mentioning the bot opens a coding-agent session. Defaults to false. */
   hasAgent?: boolean;

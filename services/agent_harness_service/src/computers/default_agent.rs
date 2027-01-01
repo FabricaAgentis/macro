@@ -7,7 +7,9 @@ use std::future::Future;
 use std::pin::Pin;
 
 use bots::domain::models::{AgentChannelScope, AgentMcpServers, CreateAgentRequest};
-use bots::domain::ports::{BotError, BotService, HarnessAgentDeletion, HarnessAssignments};
+use bots::domain::ports::{
+    BotError, BotService, HarnessAgentCreation, HarnessAgentDeletion, HarnessAssignments,
+};
 use harness_id::HarnessId;
 use hosted_runtimes::domain::ports::DefaultAgent;
 use macro_db_client::user::get_user_name::get_user_names;
@@ -85,7 +87,7 @@ fn agent_name(first_name: Option<&str>) -> String {
 
 impl<Service, Assignments> BotDefaultAgents<Service, Assignments>
 where
-    Service: BotService,
+    Service: BotService + HarnessAgentCreation,
     Assignments: HarnessAssignments + Send + Sync + 'static,
 {
     async fn create_agent(
@@ -122,7 +124,7 @@ where
         // has an agent on a Macro computer run without asking.
         let agent = self
             .bots
-            .create_agent(
+            .create_harness_agent(
                 request.buyer,
                 CreateAgentRequest {
                     team_id: Some(request.team_id),
@@ -150,7 +152,7 @@ where
 
 impl<Service, Assignments> DefaultAgents for BotDefaultAgents<Service, Assignments>
 where
-    Service: BotService + HarnessAgentDeletion,
+    Service: BotService + HarnessAgentCreation + HarnessAgentDeletion,
     Assignments: HarnessAssignments + Send + Sync + 'static,
     Assignments::Err: 'static,
 {

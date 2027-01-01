@@ -169,16 +169,8 @@ impl axum::response::IntoResponse for AgentApiKeyError {
     }
 }
 
-/// The agent the caller may change, as the key policy needs it.
-async fn keyed_agent(
-    ctx: &ApiContext,
-    caller: &Caller,
-    agent_id: BotId,
-) -> Result<KeyedAgent, AgentApiKeyError> {
-    let agent: Agent = ctx
-        .bots
-        .manageable_agent(caller.authorization.macro_user_id.clone(), agent_id)
-        .await?;
+/// The agent as the key policy needs it.
+fn keyed_agent(agent: Agent) -> Result<KeyedAgent, AgentApiKeyError> {
     let owner = match agent.bot.owner {
         Some(BotOwner::User { user_id }) => AgentOwner::User(
             MacroUserIdStr::try_from(user_id).map_err(|_| AgentApiKeyError::Internal)?,
@@ -192,6 +184,19 @@ async fn keyed_agent(
         harness: agent.harness,
         model: agent.default_model,
     })
+}
+
+/// The agent whose key the caller may replace or forget.
+async fn editable_agent(
+    ctx: &ApiContext,
+    caller: &Caller,
+    agent_id: BotId,
+) -> Result<KeyedAgent, AgentApiKeyError> {
+    let agent = ctx
+        .bots
+        .editable_agent(caller.authorization.macro_user_id.clone(), agent_id)
+        .await?;
+    keyed_agent(agent)
 }
 
 /// The agent's API key, if it has one, and whether its plan allows one.
@@ -213,7 +218,11 @@ pub async fn get_handler(
     caller: Caller,
     Path(agent_id): Path<BotId>,
 ) -> Result<Json<AgentApiKey>, AgentApiKeyError> {
-    let agent = keyed_agent(&ctx, &caller, agent_id).await?;
+    let agent = ctx
+        .bots
+        .manageable_agent(caller.authorization.macro_user_id.clone(), agent_id)
+        .await?;
+    let agent = keyed_agent(agent)?;
     Ok(Json(ctx.agent_api_keys.view(&agent).await?.into()))
 }
 
@@ -241,7 +250,7 @@ pub async fn put_handler(
     Path(agent_id): Path<BotId>,
     Json(req): Json<PutAgentApiKeyRequest>,
 ) -> Result<Json<AgentApiKey>, AgentApiKeyError> {
-    let agent = keyed_agent(&ctx, &caller, agent_id).await?;
+    let agent = editable_agent(&ctx, &caller, agent_id).await?;
     Ok(Json(
         ctx.agent_api_keys.set(&agent, &req.api_key).await?.into(),
     ))
@@ -267,6 +276,6 @@ pub async fn delete_handler(
     caller: Caller,
     Path(agent_id): Path<BotId>,
 ) -> Result<Json<AgentApiKey>, AgentApiKeyError> {
-    let agent = keyed_agent(&ctx, &caller, agent_id).await?;
+    let agent = editable_agent(&ctx, &caller, agent_id).await?;
     Ok(Json(ctx.agent_api_keys.remove(&agent).await?.into()))
 }
