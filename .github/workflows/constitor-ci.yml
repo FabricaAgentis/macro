@@ -347,8 +347,8 @@ jobs:
             fi
           }
           run_pkg_tests -p macro_authorization --features postgres --locked
-          run_pkg_tests -p agent_session --locked -- --test-threads 4
           run_pkg_tests -p agent_harness --locked -- --test-threads 1
+          run_pkg_tests -p agent_session --locked -- --test-threads 4
         shell: bash
       - name: Test agent_harness_service and document_storage_service
         run: |
