@@ -220,7 +220,7 @@ async fn control_as_harness(owner: &str) -> StatusCode {
     ));
     router
         .oneshot(
-            Request::post(format!("/agent-sessions/{SESSION}/control"))
+            Request::post(format!("/{SESSION}/control"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN)
                 .header(HARNESS_FOR_MACRO_USER_ID_HEADER, OWNER)
