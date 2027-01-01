@@ -296,7 +296,8 @@ pub trait AgentDmEligibility: Send + Sync + 'static {
 /// Bot service.
 #[cfg_attr(feature = "test-utils", mockall::automock)]
 pub trait BotService: Send + Sync + 'static {
-    /// Create an agent owned by the caller or a team they administer.
+    /// Create an agent owned by the caller or their team. Only the team owner
+    /// may bind a team agent to a harness.
     fn create_agent(
         &self,
         caller: MacroUserIdStr<'static>,
@@ -311,9 +312,17 @@ pub trait BotService: Send + Sync + 'static {
         req: UpdateAgentRequest,
     ) -> impl Future<Output = Result<Agent, BotError>> + Send;
 
-    /// A live agent the caller may change: their own, or their team's. For
+    /// A live agent of the caller's own or of their team. For
     /// settings kept beside the agent, such as its API key.
     fn manageable_agent(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> impl Future<Output = Result<Agent, BotError>> + Send;
+
+    /// A live agent the caller may reconfigure: their own, or one of a team
+    /// they own. For writes to settings kept beside the agent.
+    fn editable_agent(
         &self,
         caller: MacroUserIdStr<'static>,
         bot_id: BotId,
@@ -334,14 +343,14 @@ pub trait BotService: Send + Sync + 'static {
         caller: MacroUserIdStr<'static>,
     ) -> impl Future<Output = Result<Vec<Agent>, BotError>> + Send;
 
-    /// Create a bot owned by the caller or a team they administer.
+    /// Create a bot owned by the caller or a team they own.
     fn create_bot(
         &self,
         caller: MacroUserIdStr<'static>,
         req: CreateBotRequest,
     ) -> impl Future<Output = Result<Bot, BotError>> + Send;
 
-    /// Create a bot owned by the caller or a team they administer and scoped to a channel.
+    /// Create a bot owned by the caller or a team they own and scoped to a channel.
     fn create_channel_scoped_bot(
         &self,
         caller: MacroUserIdStr<'static>,
@@ -550,6 +559,22 @@ pub trait HarnessAgentDeletion: Send + Sync {
         actor: MacroUserIdStr<'static>,
         harness: HarnessId,
     ) -> impl Future<Output = Result<usize, BotError>> + Send;
+}
+
+/// Trusted creation of the agent a Macro computer comes with, bought for the
+/// team by a buyer who need not own it.
+///
+/// Trusted in-process callers only (the hosted runtime control plane): it
+/// skips the team-owner check on binding a team agent to a harness and must
+/// never back a route.
+pub trait HarnessAgentCreation: Send + Sync {
+    /// Create the agent `req` describes on behalf of `actor`, who must still
+    /// be on its team and able to use its harness.
+    fn create_harness_agent(
+        &self,
+        actor: MacroUserIdStr<'static>,
+        req: CreateAgentRequest,
+    ) -> impl Future<Output = Result<Agent, BotError>> + Send;
 }
 
 /// Trusted runtime-routing lookups for agent harness assignments.

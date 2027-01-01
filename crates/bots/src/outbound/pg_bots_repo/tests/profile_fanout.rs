@@ -45,12 +45,12 @@ async fn a_renamed_team_bot_reaches_its_team_and_the_people_in_its_channels(
     pool: PgPool,
 ) -> anyhow::Result<()> {
     let team_id = macro_uuid::generate_uuid_v7();
-    insert_team_user(&pool, team_id, TEAM_ADMIN, "admin").await?;
+    insert_team_user(&pool, team_id, TEAM_OWNER, "owner").await?;
     insert_team_user(&pool, team_id, TEAM_MEMBER, "member").await?;
     let service = service(&pool);
     let mut request = create_req("fanout-team");
     request.team_id = Some(team_id);
-    let bot = service.create_bot(user_id(TEAM_ADMIN), request).await?;
+    let bot = service.create_bot(user_id(TEAM_OWNER), request).await?;
 
     let channel_id = macro_uuid::generate_uuid_v7();
     insert_channel_member(&pool, channel_id, USER_OTHER).await?;
@@ -71,7 +71,7 @@ async fn a_renamed_team_bot_reaches_its_team_and_the_people_in_its_channels(
 
     service
         .patch_bot(
-            user_id(TEAM_ADMIN),
+            user_id(TEAM_OWNER),
             bot.id,
             PatchBotRequest {
                 name: Some("Renamed alerts".to_string()),
@@ -103,8 +103,8 @@ async fn a_renamed_team_bot_reaches_its_team_and_the_people_in_its_channels(
         recipients,
         &vec![
             USER_OTHER.to_string(),
-            TEAM_ADMIN.to_string(),
             TEAM_MEMBER.to_string(),
+            TEAM_OWNER.to_string(),
         ]
     );
     Ok(())

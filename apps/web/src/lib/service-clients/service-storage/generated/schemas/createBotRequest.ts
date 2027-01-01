@@ -23,6 +23,6 @@ export interface CreateBotRequest {
   has_agent?: CreateBotRequestHasAgent;
   /** Display name. */
   name: string;
-  /** Team owner. The caller must be a team administrator or owner. Omit for a user-owned bot. */
+  /** Team owner. The caller must own the team. Omit for a user-owned bot. */
   team_id?: CreateBotRequestTeamId;
 }

@@ -10,7 +10,12 @@ for bot mutations that channel bots, agent triggers, and memory build on.
 
 - `src/domain/service.rs` + `src/domain/models.rs`: bot CRUD policy and model.
   Team admins may delete team agents; other team bots require the creator or
-  team owner.
+  team owner. A team bot can act for any member, so minting its tokens, editing
+  it, setting its agent API key, adding it to a channel, moving a bot into a team, and binding a team agent
+  to a harness are the team owner's alone (`ensure_editable`). Members keep
+  read and message access (`ensure_manageable`). The agent a Macro computer
+  comes with is created through the trusted `HarnessAgentCreation` (no owner
+  check; never a route).
 - `src/domain/events.rs`: `bot.created`/`bot.updated`/`bot.deleted` events published
   to the `macro.bots` Kafka topic (see `README.md` for the wire schema).
 - `src/inbound/axum_router.rs`, `src/inbound/channel_webhook_router.rs`,

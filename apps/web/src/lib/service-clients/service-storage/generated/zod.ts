@@ -1338,7 +1338,7 @@ export const createBotBody = zod
       .uuid()
       .nullish()
       .describe(
-        'Team owner. The caller must be a team administrator or owner. Omit for a user-owned bot.'
+        'Team owner. The caller must own the team. Omit for a user-owned bot.'
       ),
   })
   .describe('Request to create a bot.');
@@ -6907,7 +6907,7 @@ export const createChannelScopedBotBody = zod
       .uuid()
       .nullish()
       .describe(
-        'Team owner. The caller must be a team administrator or owner. Omit for a user-owned bot.'
+        'Team owner. The caller must own the team. Omit for a user-owned bot.'
       ),
     token_expires_at: zod.iso
       .datetime({})

@@ -11,7 +11,7 @@ import {
   useAddBotToChannelsMutation,
   useCreateChannelScopedBotMutation,
 } from '@queries/channel/channel-bots';
-import { useCurrentTeamQuery, useIsTeamAdmin } from '@queries/team/teams';
+import { useCurrentTeamQuery, useIsTeamOwner } from '@queries/team/teams';
 import type { Bot } from '@service-storage/generated/schemas/bot';
 import { Button, ToggleSwitch } from '@ui';
 import { createMemo, createSignal, Show } from 'solid-js';
@@ -36,7 +36,7 @@ type Stage = 'form' | 'creating' | 'ready';
 export function BotCreate(props: { channelId?: string; onBack: () => void }) {
   const channelDirectory = useChannelDirectory();
   const currentTeamQuery = useCurrentTeamQuery();
-  const isTeamAdmin = useIsTeamAdmin();
+  const isTeamOwner = useIsTeamOwner();
   const createBotMutation = useCreateBotMutation();
   const createTokenMutation = useCreateBotTokenMutation();
   const createScopedBotMutation = useCreateChannelScopedBotMutation();
@@ -62,7 +62,7 @@ export function BotCreate(props: { channelId?: string; onBack: () => void }) {
   );
   const currentTeam = createMemo(() => currentTeamQuery.data?.team);
   const canCreateTeamBot = createMemo(
-    () => currentTeam() !== undefined && isTeamAdmin()
+    () => currentTeam() !== undefined && isTeamOwner()
   );
   const resultChannels = createMemo(() => {
     const selected = new Set(createdChannelIds());
@@ -84,7 +84,7 @@ export function BotCreate(props: { channelId?: string; onBack: () => void }) {
   const submit = () => {
     const teamId = teamOwned() ? currentTeam()?.id : undefined;
     if (teamOwned() && (!teamId || !canCreateTeamBot())) {
-      toast.failure('Only team admins and owners can create team bots');
+      toast.failure('Only the team owner can create team bots');
       return;
     }
 
@@ -293,7 +293,7 @@ export function BotCreate(props: { channelId?: string; onBack: () => void }) {
                 <Show when={!currentTeamQuery.isLoading && !canCreateTeamBot()}>
                   <p class="mt-3 border-t border-edge-muted pt-3 text-xs text-ink-extra-muted">
                     {currentTeam()
-                      ? 'Only team admins and owners can create team bots.'
+                      ? 'Only the team owner can create team bots.'
                       : 'Join or create a team to create a team bot.'}
                   </p>
                 </Show>

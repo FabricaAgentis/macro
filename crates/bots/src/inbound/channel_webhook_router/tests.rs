@@ -181,6 +181,14 @@ impl BotService for TestBotService {
         unimplemented!()
     }
 
+    async fn editable_agent(
+        &self,
+        _caller: MacroUserIdStr<'static>,
+        _bot_id: BotId,
+    ) -> Result<Agent, BotError> {
+        unimplemented!()
+    }
+
     async fn patch_agent(
         &self,
         _caller: MacroUserIdStr<'static>,

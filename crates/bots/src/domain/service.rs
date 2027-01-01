@@ -313,20 +313,30 @@ where
         }
     }
 
+    async fn require_team_owner(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        team_id: Uuid,
+    ) -> Result<(), BotError> {
+        if !self
+            .repo
+            .user_owns_team(caller, team_id)
+            .await
+            .map_err(|err| BotError::Repo(err.into()))?
+        {
+            return Err(BotError::Unauthorized);
+        }
+
+        Ok(())
+    }
+
     async fn owner_for_request(
         &self,
         caller: MacroUserIdStr<'static>,
         team_id: Option<Uuid>,
     ) -> Result<BotOwner, BotError> {
         if let Some(team_id) = team_id {
-            if !self
-                .repo
-                .user_can_administer_team(caller.clone(), team_id)
-                .await
-                .map_err(|err| BotError::Repo(err.into()))?
-            {
-                return Err(BotError::Unauthorized);
-            }
+            self.require_team_owner(caller, team_id).await?;
             return Ok(BotOwner::Team { team_id });
         }
 
@@ -419,9 +429,7 @@ where
         requested_team_id: Option<Uuid>,
     ) -> Result<BotOwner, BotError> {
         match (current.owner.as_ref(), requested_team_id) {
-            (Some(BotOwner::User { .. }), team_id) => {
-                self.agent_owner_for_request(caller, team_id).await
-            }
+            (Some(BotOwner::User { .. }), team_id) => self.owner_for_request(caller, team_id).await,
             (
                 Some(BotOwner::Team {
                     team_id: current_team_id,
@@ -476,8 +484,24 @@ where
         }
     }
 
-    /// Replace a manageable agent's configuration with `req`, `current` being
-    /// the bot [`Self::ensure_manageable`] returned for it.
+    /// [`Self::ensure_manageable`] for writes that issue a credential or widen
+    /// what a bot does. A team bot can act for any member of its team, so only
+    /// the team owner may do that; members keep their read and message access.
+    async fn ensure_editable(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> Result<Bot, BotError> {
+        let bot = self.ensure_manageable(caller.clone(), bot_id).await?;
+        if let Some(BotOwner::Team { team_id }) = &bot.owner {
+            self.require_team_owner(caller, *team_id).await?;
+        }
+
+        Ok(bot)
+    }
+
+    /// Replace an editable agent's configuration with `req`, `current` being
+    /// the bot [`Self::ensure_editable`] returned for it.
     async fn replace_agent(
         &self,
         caller: MacroUserIdStr<'static>,
@@ -561,14 +585,16 @@ where
     }
 }
 
-impl<R, B, T, C> BotService for BotServiceImpl<R, B, T, C>
+impl<R, B, T, C> BotServiceImpl<R, B, T, C>
 where
     R: BotRepo,
     B: MacroEventBroker + Clone,
     T: HarnessTeamAgents,
     C: McpAppCatalog,
 {
-    async fn create_agent(
+    /// Create an agent once the caller is allowed to: the shared path of
+    /// [`BotService::create_agent`] and the trusted computer provisioning.
+    async fn insert_agent(
         &self,
         caller: MacroUserIdStr<'static>,
         req: CreateAgentRequest,
@@ -627,6 +653,26 @@ where
 
         Ok(agent)
     }
+}
+
+impl<R, B, T, C> BotService for BotServiceImpl<R, B, T, C>
+where
+    R: BotRepo,
+    B: MacroEventBroker + Clone,
+    T: HarnessTeamAgents,
+    C: McpAppCatalog,
+{
+    async fn create_agent(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        req: CreateAgentRequest,
+    ) -> Result<Agent, BotError> {
+        // Choosing the machine a team agent runs on is the team owner's call.
+        if let (Some(team_id), Some(_)) = (req.team_id, req.harness_id) {
+            self.require_team_owner(caller.clone(), team_id).await?;
+        }
+        self.insert_agent(caller, req).await
+    }
 
     async fn update_agent(
         &self,
@@ -634,7 +680,7 @@ where
         bot_id: BotId,
         req: UpdateAgentRequest,
     ) -> Result<Agent, BotError> {
-        let current = self.ensure_manageable(caller.clone(), bot_id).await?;
+        let current = self.ensure_editable(caller.clone(), bot_id).await?;
         let existing = self
             .repo
             .get_agent(bot_id)
@@ -660,13 +706,26 @@ where
             .ok_or_else(|| BotError::NotFound("agent not found".to_string()))
     }
 
+    async fn editable_agent(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> Result<Agent, BotError> {
+        self.ensure_editable(caller, bot_id).await?;
+        self.repo
+            .get_agent(bot_id)
+            .await
+            .map_err(|err| BotError::Repo(err.into()))?
+            .ok_or_else(|| BotError::NotFound("agent not found".to_string()))
+    }
+
     async fn patch_agent(
         &self,
         caller: MacroUserIdStr<'static>,
         bot_id: BotId,
         req: PatchAgentRequest,
     ) -> Result<Agent, BotError> {
-        let current = self.ensure_manageable(caller.clone(), bot_id).await?;
+        let current = self.ensure_editable(caller.clone(), bot_id).await?;
         let agent = self
             .repo
             .get_agent(bot_id)
@@ -818,7 +877,7 @@ where
         bot_id: BotId,
         req: PatchBotRequest,
     ) -> Result<Bot, BotError> {
-        self.ensure_manageable(caller.clone(), bot_id).await?;
+        self.ensure_editable(caller.clone(), bot_id).await?;
         if let Some(handle) = &req.handle {
             validate_handle(handle)?;
         }
@@ -904,7 +963,7 @@ where
             .get_authenticated_user()
             .cloned()
             .map_err(|_| BotError::Unauthorized)?;
-        self.ensure_manageable(caller.clone(), bot_id).await?;
+        self.ensure_editable(caller.clone(), bot_id).await?;
         self.repo
             .add_bot_to_channel(channel_id, bot_id)
             .await
@@ -968,7 +1027,7 @@ where
         bot_id: BotId,
         req: CreateBotTokenRequest,
     ) -> Result<super::models::CreateBotTokenResponse, BotError> {
-        self.ensure_manageable(caller, bot_id).await?;
+        self.ensure_editable(caller, bot_id).await?;
         let generated_token = tokens::generate_token();
         let token = self
             .repo

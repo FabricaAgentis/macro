@@ -1,7 +1,19 @@
-//! Deleting the agents of a harness that is going away.
+//! Creating and deleting the agents a hosted computer comes and goes with.
 
 use super::*;
-use crate::domain::ports::HarnessAgentDeletion;
+use crate::domain::ports::{HarnessAgentCreation, HarnessAgentDeletion};
+
+impl<R: BotRepo, B: MacroEventBroker + Clone, T: HarnessTeamAgents, C: McpAppCatalog>
+    HarnessAgentCreation for BotServiceImpl<R, B, T, C>
+{
+    async fn create_harness_agent(
+        &self,
+        actor: MacroUserIdStr<'static>,
+        req: CreateAgentRequest,
+    ) -> Result<Agent, BotError> {
+        self.insert_agent(actor, req).await
+    }
+}
 
 impl<R: BotRepo, B: MacroEventBroker, T: HarnessTeamAgents, C: McpAppCatalog> HarnessAgentDeletion
     for BotServiceImpl<R, B, T, C>

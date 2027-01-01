@@ -170,6 +170,14 @@ async fn a_ready_computer_gets_one_team_coding_agent(pool: PgPool) {
         harness_id,
     };
 
+    // The buyer is an admin, not the team's owner: provisioning still gives the
+    // computer its agent, which the buyer could not create through the API.
+    sqlx::query("UPDATE team_user SET team_role = 'admin' WHERE user_id = $1")
+        .bind(BUYER)
+        .execute(&pool)
+        .await
+        .unwrap();
+
     let DefaultAgent::Created { agent_id } = agents.create(request.clone()).await.unwrap() else {
         panic!("the computer had no agent yet");
     };
@@ -394,7 +402,8 @@ async fn revoking_a_computer_deletes_its_agents(pool: PgPool) {
 }
 
 /// The computer shows up in every teammate's "Where it runs", and any of
-/// them can put an agent of their own, or the team's, on it.
+/// them can put an agent of their own on it. The team's agents are put there
+/// by the team owner.
 #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
 async fn any_teammate_can_run_agents_on_a_team_computer(pool: PgPool) {
     let team_id = Uuid::new_v4();
@@ -411,10 +420,14 @@ async fn any_teammate_can_run_agents_on_a_team_computer(pool: PgPool) {
     );
     assert_eq!(usable[0].shared_team_ids, vec![team_id]);
 
-    for (team, handle) in [(None, "mine-on-ada"), (Some(team_id), "ours-on-ada")] {
+    let owner = MacroUserIdStr::try_from(BUYER.to_owned()).unwrap();
+    for (creator, team, handle) in [
+        (teammate.clone(), None, "mine-on-ada"),
+        (owner, Some(team_id), "ours-on-ada"),
+    ] {
         let agent = bots(&pool)
             .create_agent(
-                teammate.clone(),
+                creator,
                 CreateAgentRequest {
                     team_id: team,
                     harness_id: Some(harness_id),
@@ -444,13 +457,13 @@ async fn any_teammate_can_run_agents_on_a_team_computer(pool: PgPool) {
 async fn agents_on_a_computer_default_to_bypassing_permissions(pool: PgPool) {
     let team_id = Uuid::new_v4();
     let (_, harness_id) = team_computer(&pool, team_id).await;
-    let teammate = MacroUserIdStr::try_from(TEAMMATE.to_owned()).unwrap();
+    let owner = MacroUserIdStr::try_from(BUYER.to_owned()).unwrap();
 
     let mut permissions = Vec::new();
     for (handle, requested) in [("unsaid", None), ("prompts", Some(false))] {
         let agent = bots(&pool)
             .create_agent(
-                teammate.clone(),
+                owner.clone(),
                 CreateAgentRequest {
                     team_id: Some(team_id),
                     harness_id: Some(harness_id),

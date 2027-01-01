@@ -85,9 +85,9 @@ the token in `x-macro-bot-token` and `x-macro-bot-scope: user`. Add
 
 - **Personal bot** (the default): owned by you. It acts only as you, through
   `requestedAs`, and can read and post wherever you can.
-- **Team bot**: turn on **Advanced → Mentionable** when creating it. Only team
-  admins and owners can. Teammates can @mention it, and it can act as any
-  team member.
+- **Team bot**: turn on **Advanced → Mentionable** when creating it. Only the
+  team owner can. Teammates can @mention it, and it can act as any team member,
+  so only the team owner can edit it, add it to channels, or mint its tokens.
 - Messages are always credited to the bot, never to the user it acts for.
 - No bot can search, whoever owns it.
 
