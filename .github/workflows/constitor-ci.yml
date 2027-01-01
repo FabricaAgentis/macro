@@ -10,6 +10,35 @@ on:
 permissions:
   contents: read
 jobs:
+  changes:
+    name: paths filter
+    runs-on: ubuntu-latest
+    outputs:
+      bots: ${{ steps.filter.outputs.bots }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+          persist-credentials: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - id: filter
+        name: Filter bots-related paths
+        uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590
+        with:
+          filters: |
+            bots:
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
+              - 'vendor/**'
+              - '.github/workflows/constitor-ci.yml'
+              - 'tooling/xtask/**'
   storage-tests:
     name: Storage crate tests
     runs-on: ubuntu-latest
@@ -214,11 +243,88 @@ jobs:
             solver_runs:: \
             --test-threads 4
         shell: bash
+  bots-postgres-tests:
+    needs:
+      - changes
+    if: needs.changes.outputs.bots == 'true'
+    name: bots Postgres tests
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://user:password@localhost:5432/macrodb
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: macrodb
+        ports:
+          - '5432:5432'
+        options: --health-cmd pg_isready --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5 --shm-size 1g -v /dev/shm/pgdata:/var/lib/postgresql/data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+          persist-credentials: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - name: Prepare system dependencies and disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev libcurl4-openssl-dev cmake clang protobuf-compiler
+          df -h .
+        shell: bash
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          sccache: 'false'
+          rust-cache: 'false'
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: constitor-bots-postgres-tests
+          workspaces: .
+      - name: Install just and sqlx-cli
+        run: |
+          set -euo pipefail
+          cargo install just --locked
+          cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+        shell: bash
+      - name: prepare test databases
+        run: |
+          set -euo pipefail
+          just setup_test_envs
+          dated=0
+          for env in $(find crates services -name .env -not -path '*/node_modules/*'); do
+            if grep -q '^DATABASE_URL=' "$env"; then
+              git ls-files -z -- "$(dirname "$env")" | xargs -0 -r touch -c -h
+              dated=$((dated + 1))
+            fi
+          done
+          echo "Rebuilding the $dated crates that check queries against the test database"
+          [ "$dated" -gt 0 ]
+          just initialize_dbs
+          just setup_test_template
+        shell: bash
+      - name: Test bots
+        run: cargo test -p bots --features realtime --locked
+        shell: bash
   ci-ok:
     needs:
+      - changes
       - storage-tests
       - storage-services
       - harness-postgres-tests
+      - bots-postgres-tests
     if: always()
     name: ci-ok
     runs-on: ubuntu-latest
@@ -228,7 +334,19 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null
+          jq -e '
+            .changes.result == "success" and
+            .["storage-tests"].result == "success" and
+            .["storage-services"].result == "success" and
+            .["harness-postgres-tests"].result == "success" and
+            (
+              .["bots-postgres-tests"].result == "success" or
+              (
+                .["bots-postgres-tests"].result == "skipped" and
+                .changes.outputs.bots == "false"
+              )
+            )
+          ' <<<"$NEEDS" >/dev/null
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
