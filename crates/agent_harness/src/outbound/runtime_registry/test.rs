@@ -37,6 +37,13 @@ impl HarnessBindings for Arc<FakeBindings> {
         Ok(None)
     }
 
+    async fn runtime_user_for_bot(
+        &self,
+        _bot: BotId,
+    ) -> anyhow::Result<Option<macro_user_id::user_id::MacroUserIdStr<'static>>> {
+        Ok(None)
+    }
+
     async fn sessions_on_harness(
         &self,
         _harness: HarnessId,

@@ -162,7 +162,7 @@ impl BotAuthorizer for SelfBotAuthorizer {
 }
 
 /// Accepts exactly [`HARNESS_TOKEN`] as [`harness_id::HarnessId::TEST_A`],
-/// acting for [`OWNER`].
+/// owned by [`OWNER`], and only acts for that owner.
 #[derive(Clone)]
 struct SelfHarnessAuthorizer;
 
@@ -175,15 +175,18 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
         if harness_token != HARNESS_TOKEN {
             return Err(Report::new(MacroAuthorizationError::InvalidCredentials));
         }
-        let macro_user_id =
-            MacroUserIdStr::try_from(acting_user_claim.unwrap_or_else(|| OWNER.to_owned()))
-                .map_err(|_| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
+        let claim = acting_user_claim.unwrap_or_else(|| OWNER.to_owned());
+        if claim != OWNER {
+            return Err(Report::new(MacroAuthorizationError::ActingUserNotAuthorized));
+        }
+        let macro_user_id = MacroUserIdStr::try_from(claim)
+            .map_err(|_| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
         let user_id = macro_user_id.as_ref().to_owned();
         Ok(HarnessAuthentication {
             harness_id: harness_id::HarnessId::TEST_A,
             token_id: Uuid::new_v4(),
             owner: HarnessAuthorizationOwner::User {
-                user_id: user_id.clone(),
+                user_id: OWNER.to_owned(),
             },
             acting_user: MacroUserAuthentication {
                 origin: macro_authorization::CredentialOrigin::Harness,
@@ -849,10 +852,9 @@ async fn a_bot_may_not_name_another_bot() {
 #[tokio::test]
 async fn a_harness_session_is_owned_by_its_verified_acting_user() {
     let opener = Arc::new(RecordingOpener::default());
-    // The daemon forwards the mention sender as a verified acting-user claim;
-    // that user - not the token's default owner - owns the session.
+    // The daemon may forward the owner's id; only that user owns the session.
     let request = as_harness_for(
-        STRANGER,
+        OWNER,
         body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
     );
 
@@ -861,7 +863,21 @@ async fn a_harness_session_is_owned_by_its_verified_acting_user() {
     assert_eq!(response.status(), StatusCode::CREATED);
     let opened = opener.opened.lock().unwrap();
     assert_eq!(opened[0].bot_id, BotId::TEST_A);
-    assert!(matches!(&opened[0].owner, Owner::User(user) if user.as_ref() == STRANGER));
+    assert!(matches!(&opened[0].owner, Owner::User(user) if user.as_ref() == OWNER));
+}
+
+#[tokio::test]
+async fn a_harness_may_not_open_a_session_for_a_forwarded_teammate() {
+    let opener = Arc::new(RecordingOpener::default());
+    let request = as_harness_for(
+        STRANGER,
+        body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
+    );
+
+    let response = router(opener.clone()).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(opener.opened.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

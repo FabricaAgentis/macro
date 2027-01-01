@@ -122,9 +122,18 @@ where
             if session.harness == harness_id::MACROD_HARNESS_SLUG {
                 attachment = attachment.initial_model(session.model.clone());
             }
+            let session_owner = session.owner_user()?;
+            let runtime_user = self
+                .runtimes
+                .runtime_user_for_bot(session.bot_id)
+                .await
+                .map_err(AgentSessionError::Unknown)?;
+            if runtime_user.as_ref() != Some(session_owner) {
+                return Err(HarnessError::Session(AgentSessionError::Forbidden));
+            }
             let egress = self
                 .egress
-                .provision(session_id, session.owner_user()?, &session.mcp_servers)
+                .provision(session_id, session_owner, &session.mcp_servers)
                 .await?;
             self.sessions
                 .set_egress_token_hash(session_id, &egress.session_token_hash)

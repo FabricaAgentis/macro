@@ -1,4 +1,58 @@
 use super::*;
+use agent_session::domain::error::AgentSessionError;
+
+#[tokio::test]
+async fn external_reconnect_provisions_egress_when_session_owner_is_runtime_user() {
+    let (service, _repo, _containers, _announcer, runtimes) = harness();
+    let session = service
+        .open_external_session(open_external_request("/home/operator/code"))
+        .await
+        .unwrap();
+    let runtime = ContainerMock::default();
+    runtimes.attach(harness_for_bot(session.bot_id), runtime.clone());
+    let prompted = service.control_event(
+        session.id,
+        ControlEvent {
+            action: AgentAction::prompt("go"),
+            action_id: None,
+            actor: Some(sender()),
+            context: None,
+            client: None,
+            prompter: agent_session::domain::model::PrompterKind::User,
+        },
+    );
+    let (result, ()) = tokio::join!(prompted, complete_bound_handshake(&runtime));
+    result.expect("the runtime user owns the session");
+    assert_eq!(service.inner.egress.provisioned().len(), 1);
+}
+
+#[tokio::test]
+async fn external_reconnect_refuses_egress_when_session_owner_is_not_runtime_user() {
+    let (service, _repo, _containers, _announcer, runtimes) = harness();
+    let mut request = open_external_request("/home/operator/code");
+    request.owner = model_owner::Owner::User(staff_sender());
+    let session = service.open_external_session(request).await.unwrap();
+    let runtime = ContainerMock::default();
+    runtimes.attach(harness_for_bot(session.bot_id), runtime.clone());
+    let result = service
+        .control_event(
+            session.id,
+            ControlEvent {
+                action: AgentAction::prompt("go"),
+                action_id: None,
+                actor: Some(staff_sender()),
+                context: None,
+                client: None,
+                prompter: agent_session::domain::model::PrompterKind::User,
+            },
+        )
+        .await;
+    assert!(matches!(
+        result,
+        Err(HarnessError::Session(AgentSessionError::Forbidden))
+    ));
+    assert!(service.inner.egress.provisioned().is_empty());
+}
 
 #[tokio::test]
 async fn external_binding_preserves_an_explicit_agent_mcp_selection() {

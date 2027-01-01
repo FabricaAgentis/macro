@@ -481,6 +481,13 @@ where
         self.bindings.access_facts(bot, actor).await
     }
 
+    async fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> anyhow::Result<Option<macro_user_id::user_id::MacroUserIdStr<'static>>> {
+        self.bindings.runtime_user_for_bot(bot).await
+    }
+
     async fn sessions_on_harness(
         &self,
         harness: HarnessId,

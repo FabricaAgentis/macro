@@ -303,11 +303,23 @@ type TestHarness = AgentHarnessService<
 /// Bot-to-harness bindings for tests: every bot maps to the harness sharing
 /// its uuid, so tests attach runtimes by [`harness_for_bot`].
 /// Runtime access is unknown (every turn may run) until a test sets `facts`.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct MirrorBindings {
     facts: Arc<Mutex<Option<crate::domain::model::RuntimeAccessFacts>>>,
     /// Listed sessions resolved as dormant.
     dormant: Vec<AgentSessionId>,
+    /// Who the bound harness runtime authenticates as in tests.
+    runtime_user: MacroUserIdStr<'static>,
+}
+
+impl Default for MirrorBindings {
+    fn default() -> Self {
+        Self {
+            facts: Arc::new(Mutex::new(None)),
+            dormant: Vec::new(),
+            runtime_user: sender(),
+        }
+    }
 }
 
 impl crate::domain::ports::HarnessBindings for MirrorBindings {
@@ -321,6 +333,13 @@ impl crate::domain::ports::HarnessBindings for MirrorBindings {
         _actor: Option<&macro_user_id::user_id::MacroUserIdStr<'static>>,
     ) -> anyhow::Result<Option<crate::domain::model::RuntimeAccessFacts>> {
         Ok(self.facts.lock().unwrap().clone())
+    }
+
+    async fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> anyhow::Result<Option<MacroUserIdStr<'static>>> {
+        Ok(self.harness_for(bot).await?.map(|_| self.runtime_user.clone()))
     }
 
     /// Mirrored too: an ACP session id that is a session's own id names it.
