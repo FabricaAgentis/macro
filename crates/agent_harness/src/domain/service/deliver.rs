@@ -1,7 +1,14 @@
 //! Delivering one queued action to the running agent: announce it in the
 //! channel, compose it with channel context, and prompt the runtime.
 
+use agent_runtime_protocol::domain::schema::v0::{SystemEvent, ToServerMessage};
+
 use super::*;
+
+/// Wire name for [`SystemEvent::Unknown`]: the session runs on a shared harness
+/// whose runtime user is not the session owner, so no egress token exists and
+/// connected apps are unavailable on this machine.
+const CONNECTED_APPS_UNAVAILABLE: &str = "connected_apps_unavailable";
 
 /// How long a session goes without user-visible activity before a runtime's
 /// dial stops restoring it.
@@ -128,22 +135,32 @@ where
                 .runtime_user_for_bot(session.bot_id)
                 .await
                 .map_err(AgentSessionError::Unknown)?;
-            if runtime_user.as_ref() != Some(session_owner) {
-                return Err(HarnessError::Session(AgentSessionError::Forbidden));
-            }
-            let egress = self
-                .egress
-                .provision(session_id, session_owner, &session.mcp_servers)
-                .await?;
-            self.sessions
-                .set_egress_token_hash(session_id, &egress.session_token_hash)
-                .await?;
+            let mcp_servers = if runtime_user.as_ref() == Some(session_owner) {
+                let egress = self
+                    .egress
+                    .provision(session_id, session_owner, &session.mcp_servers)
+                    .await?;
+                self.sessions
+                    .set_egress_token_hash(session_id, &egress.session_token_hash)
+                    .await?;
+                self.egress.external_mcp_servers(&egress.sandbox)
+            } else {
+                self.sessions
+                    .record_frame(
+                        session_id,
+                        ToServerMessage::Event {
+                            event: SystemEvent::Unknown(CONNECTED_APPS_UNAVAILABLE.to_owned()),
+                        },
+                    )
+                    .await?;
+                Vec::new()
+            };
             self.sessions
                 .attach_session(
                     session_id,
                     attachment
                         .permission_policy(permission_policy)
-                        .mcp_servers(self.egress.external_mcp_servers(&egress.sandbox)),
+                        .mcp_servers(mcp_servers),
                 )
                 .await?;
             self.restore_queue(session_id).await?;

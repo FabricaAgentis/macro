@@ -89,6 +89,12 @@ impl AgentSessionNotificationRecipient for OwnedSessions {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> SessionResult<model_owner::Owner> {
+        unreachable!()
+    }
 }
 
 async fn purge(recipient: &Arc<OwnedSessions>, uri: &str, headers: &[(&str, &str)]) -> StatusCode {

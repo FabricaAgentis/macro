@@ -1,5 +1,4 @@
 use super::*;
-use agent_session::domain::error::AgentSessionError;
 
 #[tokio::test]
 async fn external_reconnect_provisions_egress_when_session_owner_is_runtime_user() {
@@ -27,31 +26,50 @@ async fn external_reconnect_provisions_egress_when_session_owner_is_runtime_user
 }
 
 #[tokio::test]
-async fn external_reconnect_refuses_egress_when_session_owner_is_not_runtime_user() {
+async fn external_reconnect_skips_egress_when_session_owner_is_not_runtime_user() {
     let (service, _repo, _containers, _announcer, runtimes) = harness();
     let mut request = open_external_request("/home/operator/code");
     request.owner = model_owner::Owner::User(staff_sender());
     let session = service.open_external_session(request).await.unwrap();
     let runtime = ContainerMock::default();
     runtimes.attach(harness_for_bot(session.bot_id), runtime.clone());
-    let result = service
-        .control_event(
-            session.id,
-            ControlEvent {
-                action: AgentAction::prompt("go"),
-                action_id: None,
-                actor: Some(staff_sender()),
-                context: None,
-                client: None,
-                prompter: agent_session::domain::model::PrompterKind::User,
-            },
-        )
-        .await;
-    assert!(matches!(
-        result,
-        Err(HarnessError::Session(AgentSessionError::Forbidden))
-    ));
+    let prompted = service.control_event(
+        session.id,
+        ControlEvent {
+            action: AgentAction::prompt("go"),
+            action_id: None,
+            actor: Some(staff_sender()),
+            context: None,
+            client: None,
+            prompter: agent_session::domain::model::PrompterKind::User,
+        },
+    );
+    let (result, ()) = tokio::join!(prompted, complete_bound_handshake(&runtime));
+    result.expect("the teammate session still binds and prompts without egress");
     assert!(service.inner.egress.provisioned().is_empty());
+    let requests = runtime.agent().received_requests();
+    let ClientRequest::NewSessionRequest(open) = &requests[1] else {
+        panic!("expected session/new");
+    };
+    assert!(
+        open.mcp_servers.iter().all(|server| !mcp_server_carries_authorization(server)),
+        "non-owner sessions must not receive egress MCP servers"
+    );
+}
+
+fn mcp_server_carries_authorization(server: &agent_client_protocol::schema::v1::McpServer) -> bool {
+    use agent_client_protocol::schema::v1::McpServer;
+    match server {
+        McpServer::Http(http) => http
+            .headers
+            .iter()
+            .any(|header| header.name.eq_ignore_ascii_case("authorization")),
+        McpServer::Sse(sse) => sse
+            .headers
+            .iter()
+            .any(|header| header.name.eq_ignore_ascii_case("authorization")),
+        McpServer::Stdio(_) => false,
+    }
 }
 
 #[tokio::test]

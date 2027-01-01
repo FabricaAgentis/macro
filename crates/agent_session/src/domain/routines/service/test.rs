@@ -180,6 +180,12 @@ impl AgentSessionNotificationRecipient for Controls {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         panic!("routine preserves runtime binding")
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> SessionResult<model_owner::Owner> {
+        panic!("routine preserves session owner")
+    }
 }
 
 #[derive(Clone, Default)]

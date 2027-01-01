@@ -253,6 +253,13 @@ where
             .await
             .map_err(AgentSessionError::Unknown)
     }
+
+    async fn session_owner(
+        &self,
+        id: AgentSessionId,
+    ) -> agent_session::domain::error::Result<model_owner::Owner> {
+        Ok(self.inner.sessions.get_session(id).await?.owner_id.clone())
+    }
 }
 
 /// The queue drains on the session's own command worker, so both signals

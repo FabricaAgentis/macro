@@ -59,7 +59,7 @@ use crate::domain::error::{AgentSessionError, NO_RUNTIME_ACCESS_CODE};
 use crate::domain::model::{
     AgentSession, AgentSessionId, AgentSessionPreview, ArchiveCause, ExternalSession, Message,
     SandboxSize, SessionBot, SessionSource, SessionStatus, SessionVisibility,
-    StoredAgentSessionLog,
+    StoredAgentSessionLog, session_owner_user,
 };
 use crate::domain::ports::{
     AgentSessionNotificationRecipient, BotDirectory, BotFacts, ControlDisposition, ControlEvent,
@@ -1028,8 +1028,9 @@ pub async fn set_agent_session_archived_handler<
 /// otherwise drive, resize or delete a session a *different* harness serves
 /// for that same user (and reach managed sessions no daemon serves at all).
 /// User and bot callers are unrestricted here - their reach is the access
-/// extractor's call. A harness may act only when the session's bot binds to it.
-async fn ensure_harness_serves_session<R: AgentSessionNotificationRecipient>(
+/// extractor's call. A harness may act only when the session's bot binds to it
+/// and the session belongs to its verified acting user.
+async fn ensure_harness_may_act_on_session<R: AgentSessionNotificationRecipient>(
     caller: &UserBotOrHarnessAuthorization,
     recipient: &R,
     session_id: AgentSessionId,
@@ -1038,6 +1039,11 @@ async fn ensure_harness_serves_session<R: AgentSessionNotificationRecipient>(
         return Ok(());
     };
     if recipient.session_harness(session_id).await? != Some(harness.harness_id) {
+        return Err(AgentSessionError::Forbidden.into());
+    }
+    let owner = recipient.session_owner(session_id).await?;
+    let session_owner = session_owner_user(&owner)?;
+    if harness.acting_user.macro_user_id.as_ref() != session_owner.as_ref() {
         return Err(AgentSessionError::Forbidden.into());
     }
     Ok(())
@@ -1124,7 +1130,7 @@ pub async fn control_agent_session_handler<
     headers: axum::http::HeaderMap,
     Json(req): Json<ControlRequest>,
 ) -> Result<Json<ControlResponse>, AgentSessionApiError> {
-    ensure_harness_serves_session(
+    ensure_harness_may_act_on_session(
         &caller.authorization,
         state.recipient.as_ref(),
         AgentSessionId::new_from_uuid(session_id),
@@ -1181,7 +1187,7 @@ pub async fn get_agent_session_queue_handler<
     Path(session_id): Path<Uuid>,
 ) -> Result<Json<AgentSessionQueueResponse>, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
 
     let entries = state.recipient.queued_controls(session_id).await?;
@@ -1228,7 +1234,7 @@ pub async fn edit_queued_action_handler<
     Json(request): Json<EditQueuedActionRequest>,
 ) -> Result<StatusCode, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
     if request.prompt.trim().is_empty() {
         return Err(AgentSessionError::EmptyQueuedPrompt.into());
@@ -1286,7 +1292,7 @@ pub async fn remove_queued_action_handler<
     Path((session_id, action_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
 
     let actor = caller
@@ -1335,7 +1341,7 @@ pub async fn steer_queued_action_handler<
     Path((session_id, action_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
 
     let actor = caller
@@ -1375,7 +1381,7 @@ pub async fn delete_agent_session_handler<
     Path(session_id): Path<Uuid>,
 ) -> Result<StatusCode, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
 
     state.recipient.session_deleted(session_id).await?;
@@ -1419,7 +1425,7 @@ pub async fn put_agent_session_sandbox_size_handler<
     Json(req): Json<SandboxSizeBody>,
 ) -> Result<Json<SandboxSizeBody>, AgentSessionApiError> {
     let session_id = AgentSessionId::new_from_uuid(session_id);
-    ensure_harness_serves_session(&caller.authorization, state.recipient.as_ref(), session_id)
+    ensure_harness_may_act_on_session(&caller.authorization, state.recipient.as_ref(), session_id)
         .await?;
 
     state

@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       bots: ${{ steps.filter.outputs.bots }}
+      agent_stack: ${{ steps.filter.outputs.agent_stack }}
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -26,12 +27,25 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: '10000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
       - id: filter
-        name: Filter bots-related paths
+        name: Filter Constitor CI paths
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590
         with:
           filters: |
             bots:
               - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
+              - 'vendor/**'
+              - '.github/workflows/constitor-ci.yml'
+              - 'tooling/xtask/**'
+            agent_stack:
+              - 'crates/macro_authorization/**'
+              - 'crates/agent_session/**'
+              - 'crates/agent_harness/**'
+              - 'services/agent_harness_service/**'
+              - 'services/document_storage_service/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
@@ -148,8 +162,73 @@ jobs:
       - name: Check storage services and adapters
         run: cargo check -p document_storage_service -p call -p documents -p agent_harness_service -p ai_tools --locked
         shell: bash
-  harness-postgres-tests:
-    name: agent_harness_service Postgres tests
+  agent-stack-lib-tests:
+    needs:
+      - changes
+    if: needs.changes.outputs.agent_stack == 'true'
+    name: agent stack lib tests
+    runs-on: ubuntu-latest
+    env:
+      SQLX_OFFLINE: 'true'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+          persist-credentials: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - name: Prepare system dependencies and disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev libcurl4-openssl-dev cmake clang protobuf-compiler
+          df -h .
+        shell: bash
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          sccache: 'false'
+          rust-cache: 'false'
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: constitor-agent-stack-lib-tests
+          workspaces: .
+      - name: Test macro_authorization, agent_session, and agent_harness
+        run: |
+          set -euo pipefail
+          run_pkg_tests() {
+            local output
+            set +e
+            output=$(cargo test "$@" 2>&1)
+            local status=$?
+            set -e
+            echo "$output"
+            if [ "$status" -ne 0 ]; then
+              return "$status"
+            fi
+            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+              echo "ignored tests reported in: cargo test $*"
+              return 1
+            fi
+          }
+          run_pkg_tests -p macro_authorization --locked
+          run_pkg_tests -p agent_session --locked
+          run_pkg_tests -p agent_harness --locked
+        shell: bash
+  agent-stack-postgres-tests:
+    needs:
+      - changes
+    if: needs.changes.outputs.agent_stack == 'true'
+    name: agent stack Postgres tests
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://user:password@localhost:5432/macrodb
@@ -227,21 +306,26 @@ jobs:
           just initialize_dbs
           just setup_test_template
         shell: bash
-      - name: Test agent_harness_service sqlx modules
+      - name: Test agent_harness_service and document_storage_service
         run: |
           set -euo pipefail
-          cargo test -p agent_harness_service --lib --locked -- \
-            anthropic_gateway::brain:: \
-            captcha_gateway:: \
-            cognition::api::stream::chat_message:: \
-            computers::default_agent:: \
-            computers::presence:: \
-            computers::screen::socket:: \
-            fireworks_gateway:: \
-            harness_bindings:: \
-            scheduling::routine_suggestions:: \
-            solver_runs:: \
-            --test-threads 4
+          run_pkg_tests() {
+            local output
+            set +e
+            output=$(cargo test "$@" 2>&1)
+            local status=$?
+            set -e
+            echo "$output"
+            if [ "$status" -ne 0 ]; then
+              return "$status"
+            fi
+            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+              echo "ignored tests reported in: cargo test $*"
+              return 1
+            fi
+          }
+          run_pkg_tests -p agent_harness_service --lib --locked -- --test-threads 4
+          run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
         shell: bash
   bots-postgres-tests:
     needs:
@@ -323,7 +407,8 @@ jobs:
       - changes
       - storage-tests
       - storage-services
-      - harness-postgres-tests
+      - agent-stack-lib-tests
+      - agent-stack-postgres-tests
       - bots-postgres-tests
     if: always()
     name: ci-ok
@@ -338,7 +423,20 @@ jobs:
             .changes.result == "success" and
             .["storage-tests"].result == "success" and
             .["storage-services"].result == "success" and
-            .["harness-postgres-tests"].result == "success" and
+            (
+              .["agent-stack-lib-tests"].result == "success" or
+              (
+                .["agent-stack-lib-tests"].result == "skipped" and
+                .changes.outputs.agent_stack == "false"
+              )
+            ) and
+            (
+              .["agent-stack-postgres-tests"].result == "success" or
+              (
+                .["agent-stack-postgres-tests"].result == "skipped" and
+                .changes.outputs.agent_stack == "false"
+              )
+            ) and
             (
               .["bots-postgres-tests"].result == "success" or
               (

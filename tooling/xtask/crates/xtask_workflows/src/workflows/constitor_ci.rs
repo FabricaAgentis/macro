@@ -17,25 +17,47 @@ use crate::workflows::{runners, steps};
 
 struct ChangesOutputs {
     bots: JobOutput<Flag>,
+    agent_stack: JobOutput<Flag>,
 }
 
 const CHANGES: JobHandle<ChangesOutputs> = JobHandle::new(
     "changes",
     ChangesOutputs {
         bots: JobOutput::new("changes", "bots"),
+        agent_stack: JobOutput::new("changes", "agent_stack"),
     },
 );
 
-struct BotsPathFilterOutputs {
+struct PathsFilterOutputs {
     bots: StepOutput<Flag>,
+    agent_stack: StepOutput<Flag>,
 }
 
-const BOTS_PATH_FILTER: StepHandle<BotsPathFilterOutputs> = StepHandle::new(
+const PATHS_FILTER: StepHandle<PathsFilterOutputs> = StepHandle::new(
     "filter",
-    BotsPathFilterOutputs {
+    PathsFilterOutputs {
         bots: StepOutput::new("filter", "bots"),
+        agent_stack: StepOutput::new("filter", "agent_stack"),
     },
 );
+
+const FAIL_ON_IGNORED_TESTS: &str = indoc::indoc! {r#"
+    run_pkg_tests() {
+      local output
+      set +e
+      output=$(cargo test "$@" 2>&1)
+      local status=$?
+      set -e
+      echo "$output"
+      if [ "$status" -ne 0 ]; then
+        return "$status"
+      fi
+      if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+        echo "ignored tests reported in: cargo test $*"
+        return 1
+      fi
+    }
+"#};
 
 /// Digest-pinned PostgreSQL 14 image (pgvector), matching production major version.
 const POSTGRES_IMAGE: &str = "pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9";
@@ -55,7 +77,8 @@ pub fn constitor_ci() -> Workflow {
         .add_job(CHANGES, paths_filter())
         .add_job("storage-tests", storage_tests())
         .add_job("storage-services", storage_services())
-        .add_job("harness-postgres-tests", harness_postgres_tests())
+        .add_job("agent-stack-lib-tests", agent_stack_lib_tests())
+        .add_job("agent-stack-postgres-tests", agent_stack_postgres_tests())
         .add_job("bots-postgres-tests", bots_postgres_tests())
         .add_job("ci-ok", ci_ok())
 }
@@ -68,15 +91,19 @@ fn paths_filter() -> Job {
         .timeout_minutes(5u32)
         .add_output(
             CHANGES.outputs.bots.name(),
-            BOTS_PATH_FILTER.outputs.bots.read(),
+            PATHS_FILTER.outputs.bots.read(),
+        )
+        .add_output(
+            CHANGES.outputs.agent_stack.name(),
+            PATHS_FILTER.outputs.agent_stack.read(),
         )
         .add_step(steps::checkout(false, false))
-        .add_step(bots_paths_filter())
+        .add_step(paths_filter_step())
 }
 
-fn bots_paths_filter() -> Step<Use> {
+fn paths_filter_step() -> Step<Use> {
     DornyPathsFilter::new(
-        "Filter bots-related paths",
+        "Filter Constitor CI paths",
         indoc::indoc! {r#"
             bots:
               - 'crates/**'
@@ -87,10 +114,23 @@ fn bots_paths_filter() -> Step<Use> {
               - 'vendor/**'
               - '.github/workflows/constitor-ci.yml'
               - 'tooling/xtask/**'
+            agent_stack:
+              - 'crates/macro_authorization/**'
+              - 'crates/agent_session/**'
+              - 'crates/agent_harness/**'
+              - 'services/agent_harness_service/**'
+              - 'services/document_storage_service/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
+              - 'vendor/**'
+              - '.github/workflows/constitor-ci.yml'
+              - 'tooling/xtask/**'
         "#},
     )
     .step()
-    .id(BOTS_PATH_FILTER.id())
+    .id(PATHS_FILTER.id())
 }
 
 /// Unit tests for the storage crates.
@@ -154,13 +194,61 @@ fn storage_tests() -> Job {
         )
 }
 
-/// `#[sqlx::test]` modules in `agent_harness_service` that are skipped on the storage-tests job.
-fn harness_postgres_tests() -> Job {
+/// Unit tests for authorization, session, and harness crates (no Postgres).
+fn agent_stack_lib_tests() -> Job {
+    Job::default()
+        .name("agent stack lib tests")
+        .needs(vec![CHANGES.id().to_string()])
+        .cond(CHANGES.outputs.agent_stack.read().is_set())
+        .runs_on(runners::GITHUB_LINUX)
+        .timeout_minutes(120u32)
+        .add_env(("SQLX_OFFLINE", "true"))
+        .add_env(("CARGO_INCREMENTAL", "0"))
+        .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
+        .add_env(("CARGO_PROFILE_TEST_DEBUG", "0"))
+        .add_step(steps::checkout(false, false))
+        .add_step(
+            Step::new("Prepare system dependencies and disk space")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+                    sudo apt-get update
+                    sudo apt-get install -y --no-install-recommends \
+                      build-essential pkg-config libssl-dev libcurl4-openssl-dev cmake clang protobuf-compiler
+                    df -h .
+                "#})
+                .shell("bash"),
+        )
+        .add_step(steps::setup_rust_light())
+        .add_step(
+            SwatinemRustCache::new("Cache Rust dependencies")
+                .shared_key("constitor-agent-stack-lib-tests")
+                .workspaces(".")
+                .step(),
+        )
+        .add_step(
+            Step::new("Test macro_authorization, agent_session, and agent_harness")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    FAIL_ON_IGNORED_TESTS
+                    run_pkg_tests -p macro_authorization --locked
+                    run_pkg_tests -p agent_session --locked
+                    run_pkg_tests -p agent_harness --locked
+                "#
+                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+                .shell("bash"),
+        )
+}
+
+/// Postgres-backed service tests for the agent stack.
+fn agent_stack_postgres_tests() -> Job {
     let mut postgres = code_check_cloud_storage::postgres_service();
     postgres.image = POSTGRES_IMAGE.to_string();
 
     Job::default()
-        .name("agent_harness_service Postgres tests")
+        .name("agent stack Postgres tests")
+        .needs(vec![CHANGES.id().to_string()])
+        .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
         .timeout_minutes(120u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
@@ -230,22 +318,14 @@ fn harness_postgres_tests() -> Job {
                 .shell("bash"),
         )
         .add_step(
-            Step::new("Test agent_harness_service sqlx modules")
+            Step::new("Test agent_harness_service and document_storage_service")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    cargo test -p agent_harness_service --lib --locked -- \
-                      anthropic_gateway::brain:: \
-                      captcha_gateway:: \
-                      cognition::api::stream::chat_message:: \
-                      computers::default_agent:: \
-                      computers::presence:: \
-                      computers::screen::socket:: \
-                      fireworks_gateway:: \
-                      harness_bindings:: \
-                      scheduling::routine_suggestions:: \
-                      solver_runs:: \
-                      --test-threads 4
-                "#})
+                    FAIL_ON_IGNORED_TESTS
+                    run_pkg_tests -p agent_harness_service --lib --locked -- --test-threads 4
+                    run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
+                "#
+                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
                 .shell("bash"),
         )
 }
@@ -377,7 +457,8 @@ fn ci_ok() -> Job {
             CHANGES.id().to_string(),
             "storage-tests".to_string(),
             "storage-services".to_string(),
-            "harness-postgres-tests".to_string(),
+            "agent-stack-lib-tests".to_string(),
+            "agent-stack-postgres-tests".to_string(),
             "bots-postgres-tests".to_string(),
         ])
         .cond(always())
@@ -392,7 +473,20 @@ fn ci_ok() -> Job {
                       .changes.result == "success" and
                       .["storage-tests"].result == "success" and
                       .["storage-services"].result == "success" and
-                      .["harness-postgres-tests"].result == "success" and
+                      (
+                        .["agent-stack-lib-tests"].result == "success" or
+                        (
+                          .["agent-stack-lib-tests"].result == "skipped" and
+                          .changes.outputs.agent_stack == "false"
+                        )
+                      ) and
+                      (
+                        .["agent-stack-postgres-tests"].result == "success" or
+                        (
+                          .["agent-stack-postgres-tests"].result == "skipped" and
+                          .changes.outputs.agent_stack == "false"
+                        )
+                      ) and
                       (
                         .["bots-postgres-tests"].result == "success" or
                         (

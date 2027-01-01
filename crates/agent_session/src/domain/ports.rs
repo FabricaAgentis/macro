@@ -1485,6 +1485,11 @@ pub trait AgentSessionNotificationRecipient: Send + Sync + 'static {
         &self,
         id: AgentSessionId,
     ) -> impl Future<Output = Result<Option<harness_id::HarnessId>>> + Send;
+
+    /// Who owns the session row. Control routes use this with
+    /// [`Self::session_harness`] so a harness may act only on sessions its
+    /// verified acting user owns, not every session its binding serves.
+    fn session_owner(&self, id: AgentSessionId) -> impl Future<Output = Result<Owner>> + Send;
 }
 
 #[cfg(test)]

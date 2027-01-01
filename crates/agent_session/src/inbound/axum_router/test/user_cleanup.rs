@@ -66,6 +66,12 @@ impl AgentSessionNotificationRecipient for Recipient {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> SessionResult<model_owner::Owner> {
+        unreachable!()
+    }
 }
 
 #[tokio::test]

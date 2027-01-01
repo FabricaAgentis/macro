@@ -620,6 +620,12 @@ impl AgentSessionNotificationRecipient for RecordingControls {
     ) -> crate::domain::error::Result<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> crate::domain::error::Result<Owner> {
+        unreachable!()
+    }
     async fn delete_user_sessions(
         &self,
         _: MacroUserIdStr<'static>,
@@ -1775,6 +1781,7 @@ async fn an_external_open_carries_its_instructions() {
 }
 
 mod coding_preferences;
+mod harness_control;
 mod owned_purge;
 mod read;
 mod task;
