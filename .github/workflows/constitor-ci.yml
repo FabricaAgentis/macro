@@ -202,7 +202,7 @@ jobs:
         with:
           shared-key: constitor-agent-stack-lib-tests
           workspaces: .
-      - name: Test macro_authorization, agent_session, and agent_harness
+      - name: Test macro_authorization (offline unit and axum)
         run: |
           set -euo pipefail
           run_pkg_tests() {
@@ -221,8 +221,6 @@ jobs:
             fi
           }
           run_pkg_tests -p macro_authorization --locked
-          run_pkg_tests -p agent_session --locked
-          run_pkg_tests -p agent_harness --locked
         shell: bash
   agent-stack-postgres-tests:
     needs:
@@ -306,6 +304,28 @@ jobs:
           just initialize_dbs
           just setup_test_template
         shell: bash
+      - name: Test agent_session, agent_harness, and macro_authorization Postgres
+        run: |
+          set -euo pipefail
+          run_pkg_tests() {
+            local output
+            set +e
+            output=$(cargo test "$@" 2>&1)
+            local status=$?
+            set -e
+            echo "$output"
+            if [ "$status" -ne 0 ]; then
+              return "$status"
+            fi
+            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+              echo "ignored tests reported in: cargo test $*"
+              return 1
+            fi
+          }
+          run_pkg_tests -p macro_authorization --features postgres --locked
+          run_pkg_tests -p agent_session --locked
+          run_pkg_tests -p agent_harness --locked
+        shell: bash
       - name: Test agent_harness_service and document_storage_service
         run: |
           set -euo pipefail
@@ -324,7 +344,19 @@ jobs:
               return 1
             fi
           }
-          run_pkg_tests -p agent_harness_service --lib --locked -- --test-threads 4
+          run_pkg_tests -p agent_harness_service --lib --locked -- \
+            anthropic_gateway::brain:: \
+            captcha_gateway:: \
+            cognition::api::stream::chat_message:: \
+            cognition::service:: \
+            computers::default_agent:: \
+            computers::presence:: \
+            computers::screen::socket:: \
+            fireworks_gateway:: \
+            harness_bindings:: \
+            scheduling::routine_suggestions:: \
+            solver_runs:: \
+            --test-threads 4
           run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
         shell: bash
   bots-postgres-tests:

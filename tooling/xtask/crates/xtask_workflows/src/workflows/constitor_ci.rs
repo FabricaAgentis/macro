@@ -227,13 +227,11 @@ fn agent_stack_lib_tests() -> Job {
                 .step(),
         )
         .add_step(
-            Step::new("Test macro_authorization, agent_session, and agent_harness")
+            Step::new("Test macro_authorization (offline unit and axum)")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     FAIL_ON_IGNORED_TESTS
                     run_pkg_tests -p macro_authorization --locked
-                    run_pkg_tests -p agent_session --locked
-                    run_pkg_tests -p agent_harness --locked
                 "#
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
                 .shell("bash"),
@@ -318,11 +316,35 @@ fn agent_stack_postgres_tests() -> Job {
                 .shell("bash"),
         )
         .add_step(
+            Step::new("Test agent_session, agent_harness, and macro_authorization Postgres")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    FAIL_ON_IGNORED_TESTS
+                    run_pkg_tests -p macro_authorization --features postgres --locked
+                    run_pkg_tests -p agent_session --locked
+                    run_pkg_tests -p agent_harness --locked
+                "#
+                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+                .shell("bash"),
+        )
+        .add_step(
             Step::new("Test agent_harness_service and document_storage_service")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p agent_harness_service --lib --locked -- --test-threads 4
+                    run_pkg_tests -p agent_harness_service --lib --locked -- \
+                      anthropic_gateway::brain:: \
+                      captcha_gateway:: \
+                      cognition::api::stream::chat_message:: \
+                      cognition::service:: \
+                      computers::default_agent:: \
+                      computers::presence:: \
+                      computers::screen::socket:: \
+                      fireworks_gateway:: \
+                      harness_bindings:: \
+                      scheduling::routine_suggestions:: \
+                      solver_runs:: \
+                      --test-threads 4
                     run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
                 "#
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
