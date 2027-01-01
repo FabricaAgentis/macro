@@ -69,6 +69,7 @@ fn mcp_server_carries_authorization(server: &agent_client_protocol::schema::v1::
             .iter()
             .any(|header| header.name.eq_ignore_ascii_case("authorization")),
         McpServer::Stdio(_) => false,
+        McpServer::Unknown(_) | _ => false,
     }
 }
 
