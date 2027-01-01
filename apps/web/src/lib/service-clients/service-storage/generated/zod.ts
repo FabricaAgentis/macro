@@ -91462,7 +91462,6 @@ export const listWebhooksResponse = zod
                   'Event and optional entity-id constraints used to match webhook deliveries.'
                 )
             ),
-            headers: zod.record(zod.string(), zod.string()),
             id: zod.string(),
             is_valid: zod
               .boolean()
@@ -91486,7 +91485,7 @@ export const listWebhooksResponse = zod
           )
       )
       .describe(
-        "The caller's webhooks, newest first. Signing secrets are omitted."
+        "The caller's webhooks, newest first. Signing secrets and custom headers\nare omitted."
       ),
   })
   .describe(
@@ -91572,7 +91571,6 @@ export const getWebhookResponse = zod
           'Event and optional entity-id constraints used to match webhook deliveries.'
         )
     ),
-    headers: zod.record(zod.string(), zod.string()),
     id: zod.string(),
     is_valid: zod
       .boolean()
@@ -91682,7 +91680,6 @@ export const patchWebhookResponse = zod
           'Event and optional entity-id constraints used to match webhook deliveries.'
         )
     ),
-    headers: zod.record(zod.string(), zod.string()),
     id: zod.string(),
     is_valid: zod
       .boolean()

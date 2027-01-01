@@ -41494,7 +41494,6 @@
           "name",
           "endpoint_url",
           "signing_secret",
-          "headers",
           "status",
           "is_valid",
           "created_by_user_id",
@@ -41524,10 +41523,6 @@
           "filters": {
             "$ref": "#/components/schemas/Vec",
             "description": "Typed filters used to match events and optional entity ids."
-          },
-          "headers": {
-            "$ref": "#/components/schemas/BTreeMap",
-            "description": "Custom delivery headers, after decryption by the repository."
           },
           "id": {
             "$ref": "#/components/schemas/String",
@@ -55235,7 +55230,7 @@
             "items": {
               "$ref": "#/components/schemas/Webhook"
             },
-            "description": "The caller's webhooks, newest first. Signing secrets are omitted."
+            "description": "The caller's webhooks, newest first. Signing secrets and custom headers\nare omitted."
           }
         }
       },
@@ -72390,7 +72385,6 @@
           "namespace",
           "name",
           "endpoint_url",
-          "headers",
           "status",
           "is_valid",
           "created_by_user_id",
@@ -72420,10 +72414,6 @@
           "filters": {
             "$ref": "#/components/schemas/Vec",
             "description": "Typed filters used to match events and optional entity ids."
-          },
-          "headers": {
-            "$ref": "#/components/schemas/BTreeMap",
-            "description": "Custom delivery headers, after decryption by the repository."
           },
           "id": {
             "$ref": "#/components/schemas/String",

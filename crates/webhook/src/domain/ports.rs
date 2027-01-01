@@ -84,6 +84,13 @@ pub trait WebhookRepo: Clone + Send + Sync + 'static {
         &self,
         user_id: MacroUserIdStr<'static>,
     ) -> impl Future<Output = Result<Option<String>, Self::Err>> + Send;
+
+    /// Whether the user is the owner of the team behind a team workspace id.
+    fn user_owns_team(
+        &self,
+        user_id: MacroUserIdStr<'static>,
+        workspace_id: &str,
+    ) -> impl Future<Output = Result<bool, Self::Err>> + Send;
 }
 
 /// Resolver that expands people into personal and team webhook workspace ids.

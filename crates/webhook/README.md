@@ -14,6 +14,18 @@ The inbound Axum API supports:
 - `DELETE /webhooks/{webhook_id}`
 - `POST /webhooks/{webhook_id}/validate`
 
+A personal webhook is managed by its user. A team webhook is visible to every
+team member, but only the team owner may create, patch, delete, or validate it
+(403 otherwise): whoever can repoint a webhook receives its custom headers.
+
+Creating, patching, deleting, and validating are also refused (403) to
+team-owned bot tokens and harness tokens, for personal and team webhooks alike.
+
+Custom header values are write-only. They usually carry receiver credentials, so
+no API response includes them and no event carries a value (`webhook.created`
+lists the header names, see below). A PATCH without `headers` keeps the stored
+ones; a PATCH with `headers` replaces them all.
+
 Validation sends a signed `webhook.validation.test` event to the configured
 endpoint and persists the result in `is_valid`. Validation attempts use the
 existing `rate_limit` crate with the key

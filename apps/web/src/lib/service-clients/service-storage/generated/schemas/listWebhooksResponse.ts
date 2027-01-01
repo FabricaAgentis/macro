@@ -12,6 +12,7 @@ import type { Webhook } from './webhook';
 Clients deserialize this, so both derives are used.
  */
 export interface ListWebhooksResponse {
-  /** The caller's webhooks, newest first. Signing secrets are omitted. */
+  /** The caller's webhooks, newest first. Signing secrets and custom headers
+are omitted. */
   webhooks: Webhook[];
 }

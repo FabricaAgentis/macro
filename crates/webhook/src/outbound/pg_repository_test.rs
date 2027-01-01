@@ -715,3 +715,59 @@ async fn get_user_team_workspace_id_returns_team_membership(pool: PgPool) -> any
     );
     Ok(())
 }
+
+#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+async fn user_owns_team_only_for_the_owner_role(pool: PgPool) -> anyhow::Result<()> {
+    let owner = "macro|owner@example.com";
+    let admin = "macro|admin@example.com";
+    let member = "macro|member@example.com";
+    let other_owner = "macro|other-owner@example.com";
+    insert_user_with_id(&pool, owner, "owner@example.com").await?;
+    insert_user_with_id(&pool, admin, "admin@example.com").await?;
+    insert_user_with_id(&pool, member, "member@example.com").await?;
+    insert_user_with_id(&pool, other_owner, "other-owner@example.com").await?;
+
+    let team_id = Uuid::parse_str(TEAM_ID)?;
+    let other_team_id = Uuid::parse_str(UNRELATED_TEAM_ID)?;
+    insert_team(&pool, team_id, owner).await?;
+    insert_team(&pool, other_team_id, other_owner).await?;
+    for (user_id, team_id, role) in [
+        (owner, team_id, "owner"),
+        (admin, team_id, "admin"),
+        (other_owner, other_team_id, "owner"),
+        (member, team_id, "member"),
+    ] {
+        sqlx::query(
+            "INSERT INTO team_user (user_id, team_id, team_role) VALUES ($1, $2, $3::team_role)",
+        )
+        .bind(user_id)
+        .bind(team_id)
+        .bind(role)
+        .execute(&pool)
+        .await?;
+    }
+
+    let repo = PgRepository::new(pool);
+    let workspace_id = team_id.to_string();
+    for (user_id, expected) in [
+        (owner, true),
+        (admin, false),
+        (member, false),
+        (other_owner, false),
+    ] {
+        let user = macro_user_id(user_id);
+        assert_eq!(
+            repo.user_owns_team(user, &workspace_id).await?,
+            expected,
+            "{user_id}"
+        );
+    }
+
+    assert!(
+        !repo
+            .user_owns_team(macro_user_id(owner), "not-a-team-id")
+            .await?
+    );
+
+    Ok(())
+}

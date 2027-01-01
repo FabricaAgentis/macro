@@ -19,7 +19,8 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use macro_authorization::{
-    ActingUser, MacroAuthorizationExtractor, MacroAuthorizationService, MacroAuthorizationState,
+    ActingUser, ActingUserAuthorization, MacroAuthorization, MacroAuthorizationExtractor,
+    MacroAuthorizationService, MacroAuthorizationState,
 };
 use model_error_response::ErrorResponse;
 use rate_limit::domain::models::RateLimitOk;
@@ -214,6 +215,25 @@ where
         .with_state(state)
 }
 
+/// Webhook management carries the acting user's rights, so it is refused to
+/// credentials that do not identify that user alone: team-owned bots, which name
+/// the user they act for, and harness tokens.
+fn require_own_credential(
+    authorization: &ActingUserAuthorization,
+) -> Result<(), WebhookHandlerError> {
+    let shared = match &authorization.principal {
+        MacroAuthorization::Bot(bot) => bot.team_id.is_some(),
+        MacroAuthorization::Harness(_) => true,
+        MacroAuthorization::User(_) | MacroAuthorization::Internal(_) => false,
+    };
+
+    if shared {
+        return Err(WebhookError::Unauthorized.into());
+    }
+
+    Ok(())
+}
+
 /// Create a webhook.
 #[utoipa::path(
     post,
@@ -233,6 +253,8 @@ pub async fn create_webhook<S: WebhookService, Auth: MacroAuthorizationService>(
     authorization: MacroAuthorizationExtractor<Auth, ActingUser>,
     Json(request): Json<CreateWebhookRequest>,
 ) -> Result<(StatusCode, Json<CreateWebhookResponse>), WebhookHandlerError> {
+    require_own_credential(&authorization.authorization)?;
+
     let webhook = service
         .create_webhook(authorization.authorization.user.macro_user_id, request)
         .await?;
@@ -310,6 +332,8 @@ pub async fn patch_webhook<S: WebhookService, Auth: MacroAuthorizationService>(
     Path(path): Path<WebhookPath>,
     Json(request): Json<PatchWebhookRequest>,
 ) -> Result<Json<Webhook>, WebhookHandlerError> {
+    require_own_credential(&authorization.authorization)?;
+
     Ok(Json(
         service
             .patch_webhook(
@@ -339,6 +363,8 @@ pub async fn delete_webhook<S: WebhookService, Auth: MacroAuthorizationService>(
     authorization: MacroAuthorizationExtractor<Auth, ActingUser>,
     Path(path): Path<WebhookPath>,
 ) -> Result<StatusCode, WebhookHandlerError> {
+    require_own_credential(&authorization.authorization)?;
+
     service
         .delete_webhook(
             authorization.authorization.user.macro_user_id,
@@ -367,6 +393,8 @@ pub async fn validate_webhook<S: WebhookService, Auth: MacroAuthorizationService
     Cached(authorization): Cached<MacroAuthorizationExtractor<Auth, ActingUser>>,
     Path(path): Path<WebhookPath>,
 ) -> Result<Json<ValidateWebhookResponse>, WebhookHandlerError> {
+    require_own_credential(&authorization.authorization)?;
+
     Ok(Json(
         service
             .validate_webhook(

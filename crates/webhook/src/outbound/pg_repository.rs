@@ -13,6 +13,7 @@ use crate::domain::{
 use macro_user_id::user_id::MacroUserIdStr;
 use serde_json::Value;
 use sqlx::PgPool;
+use sqlx::types::Uuid;
 use std::str::FromStr;
 
 /// PostgreSQL-backed implementation of [`WebhookRepo`].
@@ -416,5 +417,32 @@ impl WebhookRepo for PgRepository {
         user_id: MacroUserIdStr<'static>,
     ) -> Result<Option<String>, Self::Err> {
         fetch_user_team_workspace_id(&self.pool, user_id).await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn user_owns_team(
+        &self,
+        caller: MacroUserIdStr<'static>,
+        workspace_id: &str,
+    ) -> Result<bool, Self::Err> {
+        let Ok(team_id) = Uuid::parse_str(workspace_id) else {
+            return Ok(false);
+        };
+        let owns_team = sqlx::query_scalar!(
+            r#"
+            SELECT EXISTS (
+                SELECT 1
+                FROM team_user
+                WHERE user_id = $1
+                  AND team_id = $2
+                  AND team_role = 'owner'::team_role
+            ) AS "owns_team!"
+            "#,
+            caller.as_ref(),
+            team_id,
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(owns_team)
     }
 }

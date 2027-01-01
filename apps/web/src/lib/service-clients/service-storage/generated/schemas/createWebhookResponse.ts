@@ -4,8 +4,6 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-
-import type { BTreeMap } from './bTreeMap';
 import type { CreateWebhookResponseDeletedAt } from './createWebhookResponseDeletedAt';
 import type { String } from './string';
 import type { Vec } from './vec';
@@ -27,8 +25,6 @@ export interface CreateWebhookResponse {
   endpoint_url: string;
   /** Typed filters used to match events and optional entity ids. */
   filters: Vec;
-  /** Custom delivery headers, after decryption by the repository. */
-  headers: BTreeMap;
   /** Webhook id. */
   id: String;
   /** Whether the current endpoint configuration has passed validation. */

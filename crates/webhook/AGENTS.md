@@ -30,6 +30,17 @@ before changing ingestion or delivery behavior.
   is the connect-time resolver that enforces it; never add a second
   classifier or a preflight-only check.
 
+## Access
+
+- Custom header values are write-only: never put them in a response, event, or
+  log.
+- Team webhooks are read by members and managed by the team owner
+  (`require_workspace_manager` in `src/domain/service.rs`); a new mutating
+  route goes through it.
+- Mutating routes call `require_own_credential` in
+  `src/inbound/axum_router.rs`: team bots and harness tokens cannot manage
+  webhooks.
+
 ## Scope
 
 - Owns: webhook CRUD/validation, event ingestion matching, and delivery.

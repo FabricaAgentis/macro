@@ -117,7 +117,7 @@ impl MacroAuthorizationService for FakeAuthorizationService {
         bot_scope: macro_authorization::BotScope,
         acting_user: Option<macro_authorization::BotActingUserClaims>,
     ) -> Result<macro_authorization::BotAuthentication, Report<MacroAuthorizationError>> {
-        if bot_token != "mbot_feed_test" {
+        if bot_token != "mbot_feed_test" && bot_token != "mbot_team_test" {
             return Err(Report::new(MacroAuthorizationError::InvalidCredentials));
         }
         let acting_user = acting_user
@@ -134,7 +134,7 @@ impl MacroAuthorizationService for FakeAuthorizationService {
             bot_id: bot_id::BotId::TEST_A,
             token_id: uuid::Uuid::new_v4(),
             bot_scope,
-            team_id: None,
+            team_id: (bot_token == "mbot_team_test").then(uuid::Uuid::new_v4),
             acting_user,
         })
     }
@@ -715,4 +715,111 @@ fn webhook() -> Webhook {
 
 fn user_id() -> &'static str {
     "macro|webhook-test@example.com"
+}
+
+#[tokio::test]
+async fn no_response_includes_custom_header_values() {
+    let mut secret_webhook = webhook();
+    secret_webhook.headers = [("x-private".to_string(), "stored-header-value".to_string())].into();
+
+    for (method, uri, body, response) in [
+        (
+            "POST",
+            "/webhooks",
+            create_body(),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+        (
+            "GET",
+            "/webhooks",
+            json!({}),
+            ServiceResponse::List(ListWebhooksResponse {
+                webhooks: vec![secret_webhook.clone()],
+            }),
+        ),
+        (
+            "GET",
+            "/webhooks/wh_123",
+            json!({}),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+        (
+            "PATCH",
+            "/webhooks/wh_123",
+            json!({"name": "Renamed"}),
+            ServiceResponse::Webhook(secret_webhook.clone()),
+        ),
+    ] {
+        let service = FakeService::default();
+        service.set_response(Ok(response));
+        let response = send(service, FakeRateLimiter::default(), method, uri, body).await;
+
+        assert!(response.status().is_success(), "{method} {uri}");
+        let body = response_json(response).await.to_string();
+        assert!(!body.contains("headers"), "{method} {uri}: {body}");
+        assert!(
+            !body.contains("stored-header-value"),
+            "{method} {uri}: {body}"
+        );
+    }
+}
+
+async fn send_as_bot(
+    service: FakeService,
+    bot_token: &str,
+    method: &str,
+    uri: &str,
+    body: serde_json::Value,
+) -> axum::response::Response {
+    let authorization_state =
+        MacroAuthorizationState::new(Arc::new(FakeAuthorizationService::default()));
+    let router = webhook_router::<_, _, _, ()>(WebhookRouterState::new(
+        service,
+        FakeRateLimiter::default(),
+        authorization_state,
+    ));
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .header("x-macro-bot-token", bot_token)
+        .header("x-macro-bot-scope", "user")
+        .header("x-macro-bot-for-macro-user-id", user_id());
+
+    router
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn team_bot_cannot_manage_webhooks() {
+    for (method, uri, body) in [
+        ("POST", "/webhooks", create_body()),
+        ("PATCH", "/webhooks/wh_123", json!({"name": "Renamed"})),
+        ("DELETE", "/webhooks/wh_123", json!({})),
+        ("POST", "/webhooks/wh_123/validate", json!({})),
+    ] {
+        let service = FakeService::default();
+        let response = send_as_bot(service.clone(), "mbot_team_test", method, uri, body).await;
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{method} {uri}");
+        assert!(service.calls().is_empty(), "{method} {uri}");
+    }
+}
+
+#[tokio::test]
+async fn user_bot_manages_webhooks_for_its_owner() {
+    let service = FakeService::default();
+    let response = send_as_bot(
+        service.clone(),
+        "mbot_feed_test",
+        "PATCH",
+        "/webhooks/wh_123",
+        json!({"name": "Renamed"}),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(service.calls().len(), 1);
 }

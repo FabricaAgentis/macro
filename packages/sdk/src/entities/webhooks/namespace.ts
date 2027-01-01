@@ -19,6 +19,8 @@ export class WebhooksNamespace {
    * workspace's webhooks (the endpoint returns 409 on a clash) and cannot be
    * changed later. `filters` must be non-empty (each entry matches event
    * names, optionally narrowed to entity ids); `scope` defaults to `'user'`.
+   * A `'team'` webhook can only be created and managed by the team owner.
+   * `headers` are write-only: no later read returns them.
    *
    * @write
    * @openworld
