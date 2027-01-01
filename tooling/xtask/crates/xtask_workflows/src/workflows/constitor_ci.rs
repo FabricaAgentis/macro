@@ -84,6 +84,7 @@ fn bots_paths_filter() -> Step<Use> {
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
               - '.cargo/**'
+              - 'vendor/**'
               - '.github/workflows/constitor-ci.yml'
               - 'tooling/xtask/**'
         "#},
