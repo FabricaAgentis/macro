@@ -132,6 +132,13 @@ impl<Inner: RuntimeConnections, Waker: DispatchWaker> RuntimeConnections
         self.inner.access_facts(bot, actor)
     }
 
+    fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> impl Future<Output = anyhow::Result<Option<MacroUserIdStr<'static>>>> + Send {
+        self.inner.runtime_user_for_bot(bot)
+    }
+
     fn is_connected(&self, harness: HarnessId) -> bool {
         self.inner.is_connected(harness)
     }

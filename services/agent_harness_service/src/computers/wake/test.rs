@@ -47,6 +47,13 @@ impl RuntimeConnections for Offline {
         Ok(None)
     }
 
+    async fn runtime_user_for_bot(
+        &self,
+        _bot: BotId,
+    ) -> anyhow::Result<Option<MacroUserIdStr<'static>>> {
+        Ok(None)
+    }
+
     fn is_connected(&self, _harness: HarnessId) -> bool {
         false
     }
