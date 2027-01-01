@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 jobs:
-  paths-filter:
+  changes:
     name: paths filter
     runs-on: ubuntu-latest
     outputs:
@@ -31,30 +31,13 @@ jobs:
         with:
           filters: |
             bots:
+              - 'crates/**'
+              - 'Cargo.toml'
               - 'Cargo.lock'
-              - 'crates/bots/**'
-              - 'crates/ai_toolset/**'
-              - 'crates/bot_id/**'
-              - 'crates/bot_token/**'
-              - 'crates/channels/**'
-              - 'crates/connection_gateway_client/**'
-              - 'crates/entity_access/**'
-              - 'crates/entity_registry/**'
-              - 'crates/harness_id/**'
-              - 'crates/harnesses/**'
-              - 'crates/kafka_util/**'
-              - 'crates/macro_authorization/**'
-              - 'crates/macro_db_migrator/**'
-              - 'crates/macro_event_broker/**'
-              - 'crates/macro_event_topics/**'
-              - 'crates/macro_user_id/**'
-              - 'crates/macro_uuid/**'
-              - 'crates/messages/**'
-              - 'crates/model-entity/**'
-              - 'crates/model-error-response/**'
-              - 'crates/model_owner/**'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
               - '.github/workflows/constitor-ci.yml'
-              - 'tooling/xtask/crates/xtask_workflows/src/workflows/constitor_ci.rs'
+              - 'tooling/xtask/**'
   storage-tests:
     name: Storage crate tests
     runs-on: ubuntu-latest
@@ -261,8 +244,8 @@ jobs:
         shell: bash
   bots-postgres-tests:
     needs:
-      - paths-filter
-    if: needs.paths-filter.outputs.bots == 'true'
+      - changes
+    if: needs.changes.outputs.bots == 'true'
     name: bots Postgres tests
     runs-on: ubuntu-latest
     env:
@@ -336,7 +319,7 @@ jobs:
         shell: bash
   ci-ok:
     needs:
-      - paths-filter
+      - changes
       - storage-tests
       - storage-services
       - harness-postgres-tests
@@ -350,7 +333,19 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
+          jq -e '
+            .changes.result == "success" and
+            .["storage-tests"].result == "success" and
+            .["storage-services"].result == "success" and
+            .["harness-postgres-tests"].result == "success" and
+            (
+              .["bots-postgres-tests"].result == "success" or
+              (
+                .["bots-postgres-tests"].result == "skipped" and
+                .changes.outputs.bots == "false"
+              )
+            )
+          ' <<<"$NEEDS" >/dev/null
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}

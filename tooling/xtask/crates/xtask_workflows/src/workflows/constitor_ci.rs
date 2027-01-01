@@ -15,14 +15,14 @@ use crate::workflows::actions::{DornyPathsFilter, SwatinemRustCache};
 use crate::workflows::code_check_cloud_storage;
 use crate::workflows::{runners, steps};
 
-struct PathsFilterOutputs {
+struct ChangesOutputs {
     bots: JobOutput<Flag>,
 }
 
-const PATHS_FILTER: JobHandle<PathsFilterOutputs> = JobHandle::new(
-    "paths-filter",
-    PathsFilterOutputs {
-        bots: JobOutput::new("paths-filter", "bots"),
+const CHANGES: JobHandle<ChangesOutputs> = JobHandle::new(
+    "changes",
+    ChangesOutputs {
+        bots: JobOutput::new("changes", "bots"),
     },
 );
 
@@ -52,7 +52,7 @@ pub fn constitor_ci() -> Workflow {
             .pull_request(PullRequest::default().add_branch("constitor"))
             .workflow_dispatch(WorkflowDispatch::default()))
         .concurrency(Concurrency::new("constitor-ci-${{ github.ref }}").cancel_in_progress(true))
-        .add_job(PATHS_FILTER, paths_filter())
+        .add_job(CHANGES, paths_filter())
         .add_job("storage-tests", storage_tests())
         .add_job("storage-services", storage_services())
         .add_job("harness-postgres-tests", harness_postgres_tests())
@@ -67,7 +67,7 @@ fn paths_filter() -> Job {
         .runs_on(runners::GITHUB_LINUX)
         .timeout_minutes(5u32)
         .add_output(
-            PATHS_FILTER.outputs.bots.name(),
+            CHANGES.outputs.bots.name(),
             BOTS_PATH_FILTER.outputs.bots.read(),
         )
         .add_step(steps::checkout(false, false))
@@ -79,30 +79,13 @@ fn bots_paths_filter() -> Step<Use> {
         "Filter bots-related paths",
         indoc::indoc! {r#"
             bots:
+              - 'crates/**'
+              - 'Cargo.toml'
               - 'Cargo.lock'
-              - 'crates/bots/**'
-              - 'crates/ai_toolset/**'
-              - 'crates/bot_id/**'
-              - 'crates/bot_token/**'
-              - 'crates/channels/**'
-              - 'crates/connection_gateway_client/**'
-              - 'crates/entity_access/**'
-              - 'crates/entity_registry/**'
-              - 'crates/harness_id/**'
-              - 'crates/harnesses/**'
-              - 'crates/kafka_util/**'
-              - 'crates/macro_authorization/**'
-              - 'crates/macro_db_migrator/**'
-              - 'crates/macro_event_broker/**'
-              - 'crates/macro_event_topics/**'
-              - 'crates/macro_user_id/**'
-              - 'crates/macro_uuid/**'
-              - 'crates/messages/**'
-              - 'crates/model-entity/**'
-              - 'crates/model-error-response/**'
-              - 'crates/model_owner/**'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
               - '.github/workflows/constitor-ci.yml'
-              - 'tooling/xtask/crates/xtask_workflows/src/workflows/constitor_ci.rs'
+              - 'tooling/xtask/**'
         "#},
     )
     .step()
@@ -273,8 +256,8 @@ fn bots_postgres_tests() -> Job {
 
     Job::default()
         .name("bots Postgres tests")
-        .needs(vec![PATHS_FILTER.id().to_string()])
-        .cond(PATHS_FILTER.outputs.bots.read().is_set())
+        .needs(vec![CHANGES.id().to_string()])
+        .cond(CHANGES.outputs.bots.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
         .timeout_minutes(120u32)
         .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
@@ -390,7 +373,7 @@ fn ci_ok() -> Job {
     Job::default()
         .name("ci-ok")
         .needs(vec![
-            "paths-filter".to_string(),
+            CHANGES.id().to_string(),
             "storage-tests".to_string(),
             "storage-services".to_string(),
             "harness-postgres-tests".to_string(),
@@ -404,7 +387,19 @@ fn ci_ok() -> Job {
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-                    jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
+                    jq -e '
+                      .changes.result == "success" and
+                      .["storage-tests"].result == "success" and
+                      .["storage-services"].result == "success" and
+                      .["harness-postgres-tests"].result == "success" and
+                      (
+                        .["bots-postgres-tests"].result == "success" or
+                        (
+                          .["bots-postgres-tests"].result == "skipped" and
+                          .changes.outputs.bots == "false"
+                        )
+                      )
+                    ' <<<"$NEEDS" >/dev/null
                 "#})
                 .shell("bash")
                 .add_env(("NEEDS", to_json(whole_needs()))),
