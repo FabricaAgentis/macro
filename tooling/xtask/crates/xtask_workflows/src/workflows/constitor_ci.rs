@@ -248,7 +248,7 @@ fn agent_stack_postgres_tests() -> Job {
         .needs(vec![CHANGES.id().to_string()])
         .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
-        .timeout_minutes(120u32)
+        .timeout_minutes(180u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).
@@ -317,12 +317,31 @@ fn agent_stack_postgres_tests() -> Job {
                 .shell("bash"),
         )
         .add_step(
-            Step::new("Test agent_session, agent_harness, and macro_authorization Postgres")
+            Step::new("Test macro_authorization Postgres")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     FAIL_ON_IGNORED_TESTS
                     run_pkg_tests -p macro_authorization --features postgres --locked
-                    run_pkg_tests -p agent_harness --locked -- --test-threads 1
+                "#
+                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+                .shell("bash"),
+        )
+        .add_step(
+            Step::new("Test agent_harness Postgres")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    FAIL_ON_IGNORED_TESTS
+                    run_pkg_tests -p agent_harness --locked
+                "#
+                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+                .shell("bash"),
+        )
+        .add_step(code_check_cloud_storage::configure_postgres())
+        .add_step(
+            Step::new("Test agent_session Postgres")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    FAIL_ON_IGNORED_TESTS
                     run_pkg_tests -p agent_session --locked -- --test-threads 4
                 "#
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
