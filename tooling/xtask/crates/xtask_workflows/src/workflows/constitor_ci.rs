@@ -236,7 +236,12 @@ fn agent_stack_lib_tests() -> Job {
             Step::new("Install cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
+                    mkdir -p "$dest"
+                    ver=0.9.101
+                    curl -LsSf \
+                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
+                      | tar xz -C "$dest" cargo-nextest
                     cargo nextest --version
                 "#})
                 .shell("bash"),
@@ -313,7 +318,12 @@ fn agent_stack_postgres_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
+                    mkdir -p "$dest"
+                    ver=0.9.101
+                    curl -LsSf \
+                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
+                      | tar xz -C "$dest" cargo-nextest
                     cargo nextest --version
                     curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
                     just --version
@@ -386,7 +396,12 @@ fn agent_stack_deno_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
+                    mkdir -p "$dest"
+                    ver=0.9.101
+                    curl -LsSf \
+                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
+                      | tar xz -C "$dest" cargo-nextest
                     cargo nextest --version
                     curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
                     just --version
