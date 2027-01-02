@@ -67,7 +67,7 @@ impl HarnessAuthorizer for Credentials {
     async fn authorize_harness(
         &self,
         _: &str,
-        _: Option<String>,
+        _: macro_authorization::HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         Ok(HarnessAuthentication {
             harness_id: harness_id::HarnessId::TEST_A,

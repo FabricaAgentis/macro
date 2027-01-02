@@ -562,7 +562,7 @@ async fn steer(inner: &Inner, session: &str, request: FromPane) -> Result<(), St
     };
     inner
         .api
-        .control(macro_session, &owner, action, None)
+        .control(macro_session, &owner, None, action, None)
         .await
         .map_err(|error| format!("Macro refused: {error}"))
 }

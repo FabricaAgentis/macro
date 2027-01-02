@@ -14,8 +14,9 @@ use trigger_context::TriggerContext;
 
 use crate::config::{HarnessCredentials, MacroApi};
 
-const HARNESS_TOKEN_HEADER: &str = "x-macro-harness-token";
-const HARNESS_ACTING_USER_HEADER: &str = "x-macro-harness-for-macro-user-id";
+use macro_authorization::{
+    HARNESS_ACTING_USER_CREDENTIAL_HEADER, HARNESS_FOR_MACRO_USER_ID_HEADER, HARNESS_TOKEN_HEADER,
+};
 
 /// How long the service has to answer one call, so a request it accepts and
 /// never answers fails instead of holding up the trigger stream that awaits it.
@@ -76,6 +77,7 @@ impl HarnessApi {
         &self,
         request: &CreateAgentSessionRequest,
         acting_user: &MacroUserIdStr<'static>,
+        acting_user_credential: Option<&str>,
     ) -> Result<CreateAgentSessionResponse, ApiError> {
         // The trigger stream resumes after the last event it delivered, so a
         // failed create is never redelivered. Creation can commit before reply
@@ -89,7 +91,7 @@ impl HarnessApi {
             tokio_retry::strategy::ExponentialBackoff::from_millis(2)
                 .factor(100)
                 .take(attempts),
-            || self.create_session_once(request, acting_user),
+            || self.create_session_once(request, acting_user, acting_user_credential),
             |error: &ApiError| match error {
                 ApiError::Http(_) => true,
                 ApiError::Refused { status, .. } => {
@@ -105,13 +107,19 @@ impl HarnessApi {
         &self,
         request: &CreateAgentSessionRequest,
         acting_user: &MacroUserIdStr<'static>,
+        acting_user_credential: Option<&str>,
     ) -> Result<CreateAgentSessionResponse, ApiError> {
-        let response = self
+        let mut request_builder = self
             .http
             .post(format!("{}/agent-sessions", self.base))
             .headers(crate::telemetry::trace_headers(None))
             .header(HARNESS_TOKEN_HEADER, &self.token)
-            .header(HARNESS_ACTING_USER_HEADER, acting_user.as_ref())
+            .header(HARNESS_FOR_MACRO_USER_ID_HEADER, acting_user.as_ref());
+        if let Some(credential) = acting_user_credential {
+            request_builder =
+                request_builder.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
+        }
+        let response = request_builder
             .json(request)
             .timeout(CALL_TIMEOUT)
             .send()
@@ -136,27 +144,41 @@ impl HarnessApi {
         &self,
         session: AgentSessionId,
         actor: &MacroUserIdStr<'static>,
+        acting_user_credential: Option<&str>,
         action: AgentAction,
         context: Option<TriggerContext>,
     ) -> Result<(), ApiError> {
-        self.control_with_id(session, actor, action, context, None)
-            .await
+        self.control_with_id(
+            session,
+            actor,
+            acting_user_credential,
+            action,
+            context,
+            None,
+        )
+        .await
     }
 
     async fn control_with_id(
         &self,
         session: AgentSessionId,
         actor: &MacroUserIdStr<'static>,
+        acting_user_credential: Option<&str>,
         action: AgentAction,
         context: Option<TriggerContext>,
         action_id: Option<AgentActionId>,
     ) -> Result<(), ApiError> {
-        let response = self
+        let mut request_builder = self
             .http
             .post(format!("{}/agent-sessions/{session}/control", self.base))
             .headers(crate::telemetry::trace_headers(None))
             .header(HARNESS_TOKEN_HEADER, &self.token)
-            .header(HARNESS_ACTING_USER_HEADER, actor.as_ref())
+            .header(HARNESS_FOR_MACRO_USER_ID_HEADER, actor.as_ref());
+        if let Some(credential) = acting_user_credential {
+            request_builder =
+                request_builder.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
+        }
+        let response = request_builder
             .json(&ControlRequest {
                 action_id,
                 context,
@@ -176,6 +198,7 @@ impl HarnessApi {
         &self,
         session: AgentSessionId,
         sender: &MacroUserIdStr<'static>,
+        acting_user_credential: Option<&str>,
         text: &str,
         message_id: macro_uuid::Uuid,
         context: Option<TriggerContext>,
@@ -183,6 +206,7 @@ impl HarnessApi {
         self.control_with_id(
             session,
             sender,
+            acting_user_credential,
             AgentAction::prompt(text),
             context,
             Some(AgentActionId::from_uuid(message_id)),

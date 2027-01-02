@@ -28,7 +28,7 @@ impl HarnessAuthorizer for FixtureAuthorizer {
     async fn authorize_harness(
         &self,
         token: &str,
-        _acting_user_claim: Option<String>,
+        _acting_user_claim: macro_authorization::HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, rootcause::Report<MacroAuthorizationError>> {
         let harness_id = match token {
             "mhns_local_hosted" => HOSTED,

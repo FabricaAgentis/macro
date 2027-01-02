@@ -186,7 +186,7 @@ impl Dispatcher {
             &mut details.prompt_ms,
             tracing::info_span!("macrod.trigger.prompt"),
             self.api
-                .prompt(session, sender, content, message_id, context),
+                .prompt(session, sender, None, content, message_id, context),
         )
         .await?;
         Ok(())
@@ -285,7 +285,7 @@ impl WorkExecutor for Dispatcher {
                     "create_ms",
                     &mut details.create_ms,
                     tracing::info_span!("macrod.trigger.create"),
-                    self.api.create_session(&request, &sender),
+                    self.api.create_session(&request, &sender, None),
                 )
                 .await
                 {
@@ -373,7 +373,7 @@ impl WorkExecutor for Dispatcher {
                     "create_ms",
                     &mut details.create_ms,
                     tracing::info_span!("macrod.trigger.create"),
-                    self.api.create_session(&request, &sender),
+                    self.api.create_session(&request, &sender, None),
                 )
                 .await?;
                 self.created(session, &sender);

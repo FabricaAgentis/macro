@@ -11,7 +11,8 @@ use tracing::Level;
 use super::{
     models::{
         AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope,
-        HarnessAuthentication, InternalAuthConfig, InternalIdentityClaims, MacroAuthorizationError,
+        HarnessActingUserClaim, HarnessAuthentication, InternalAuthConfig, InternalIdentityClaims,
+        MacroAuthorizationError,
         ValidatedCredential,
     },
     ports::{
@@ -87,7 +88,7 @@ trait DynHarnessAuthorizer: Send + Sync {
     fn authorize_harness<'a>(
         &'a self,
         harness_token: &'a str,
-        acting_user_claim: Option<String>,
+        acting_user_claim: HarnessActingUserClaim,
     ) -> HarnessAuthorizationFuture<'a>;
 }
 
@@ -98,7 +99,7 @@ where
     fn authorize_harness<'a>(
         &'a self,
         harness_token: &'a str,
-        acting_user_claim: Option<String>,
+        acting_user_claim: HarnessActingUserClaim,
     ) -> HarnessAuthorizationFuture<'a> {
         Box::pin(HarnessAuthorizer::authorize_harness(
             self,
@@ -241,7 +242,7 @@ where
     async fn authorize_harness(
         &self,
         harness_token: &str,
-        acting_user_claim: Option<String>,
+        acting_user_claim: HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         let harness = self
             .harness_authorizer

@@ -241,6 +241,16 @@ pub enum HarnessAuthorizationOwner {
     },
 }
 
+/// Acting-user claim on a harness-authenticated request.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HarnessActingUserClaim {
+    /// Macro user id the harness daemon forwards for the mention sender.
+    pub macro_user_id: Option<String>,
+    /// The teammate proved this claim with a validated Macro user credential
+    /// (session or API token) whose subject matches `macro_user_id`.
+    pub verified_by_teammate_credential: bool,
+}
+
 /// Valid harness-token facts returned by the authorization repository.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HarnessTokenAuthorization {

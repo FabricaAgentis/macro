@@ -12,8 +12,9 @@ mod tests {
     use harnesses::inbound::axum_router::{HarnessesRouterState, harnesses_router};
     use harness_id::HarnessId;
     use macro_authorization::{
-        HarnessAuthorizationOwner, HarnessAuthorizationRepo, HarnessAuthorizerService,
-        HarnessTokenAuthorization, HARNESS_FOR_MACRO_USER_ID_HEADER, HARNESS_TOKEN_HEADER,
+        HarnessAuthorizationOwner, HarnessAuthorizationRepo,
+        HarnessAuthorizerService, HarnessTokenAuthorization, HARNESS_ACTING_USER_CREDENTIAL_HEADER,
+        HARNESS_FOR_MACRO_USER_ID_HEADER, HARNESS_TOKEN_HEADER,
         InternalAuthConfig, JwtValidator, MacroAuthorizationError, MacroAuthorizationServiceImpl,
         MacroAuthorizationState, NoBotAuthorizer, NoUserApiKeyAuthorizer, ResolvedBotActingUser,
         ValidatedCredential, ValidatedIdentity,
@@ -25,6 +26,7 @@ mod tests {
 
     const HARNESS_TOKEN: &str = "mhns_dss_test";
     const OWNER: &str = "macro|owner@example.com";
+    const MEMBER: &str = "macro|member@example.com";
     const STRANGER: &str = "macro|stranger@example.com";
     const TOKEN_ID: Uuid = Uuid::from_u128(0xD55);
 
@@ -60,7 +62,7 @@ mod tests {
             &self,
             macro_user_id: &str,
         ) -> Result<Option<ResolvedBotActingUser>, Self::Err> {
-            if macro_user_id != OWNER && macro_user_id != STRANGER {
+            if macro_user_id != OWNER && macro_user_id != MEMBER && macro_user_id != STRANGER {
                 return Ok(None);
             }
             Ok(Some(ResolvedBotActingUser {
@@ -73,9 +75,9 @@ mod tests {
         async fn user_may_use_harness(
             &self,
             _harness_id: HarnessId,
-            _macro_user_id: &str,
+            macro_user_id: &str,
         ) -> Result<bool, Self::Err> {
-            Ok(false)
+            Ok(macro_user_id == MEMBER)
         }
     }
 
@@ -140,11 +142,14 @@ mod tests {
         harnesses_router(HarnessesRouterState::new(service, authorization))
     }
 
-    fn get_self_harness(acting_user: Option<&str>) -> Request<Body> {
+    fn get_self_harness(acting_user: Option<&str>, credential: Option<&str>) -> Request<Body> {
         let mut builder = Request::get("/harnesses/me");
         builder = builder.header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN);
         if let Some(acting_user) = acting_user {
             builder = builder.header(HARNESS_FOR_MACRO_USER_ID_HEADER, acting_user);
+        }
+        if let Some(credential) = credential {
+            builder = builder.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
         }
         builder.body(Body::empty()).unwrap()
     }
@@ -158,7 +163,23 @@ mod tests {
             .returning(|_| Box::pin(async { Ok(sample_harness()) }));
 
         let response = router(service)
-            .oneshot(get_self_harness(Some(OWNER)))
+            .oneshot(get_self_harness(Some(OWNER), None))
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn harness_forwarding_a_teammate_with_a_verified_credential_reaches_the_endpoint() {
+        let mut service = MockHarnessService::new();
+        service
+            .expect_get_self()
+            .times(1)
+            .returning(|_| Box::pin(async { Ok(sample_harness()) }));
+
+        let response = router(service)
+            .oneshot(get_self_harness(Some(MEMBER), Some(MEMBER)))
             .await
             .unwrap();
 
@@ -170,7 +191,19 @@ mod tests {
         let service = MockHarnessService::new();
 
         let response = router(service)
-            .oneshot(get_self_harness(Some(STRANGER)))
+            .oneshot(get_self_harness(Some(STRANGER), Some(STRANGER)))
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn harness_forwarding_a_teammate_without_a_verified_credential_is_refused() {
+        let service = MockHarnessService::new();
+
+        let response = router(service)
+            .oneshot(get_self_harness(Some(MEMBER), None))
             .await
             .unwrap();
 

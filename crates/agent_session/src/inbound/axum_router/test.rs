@@ -5,8 +5,8 @@ use axum::http::{Request, header};
 use chrono::Utc;
 use macro_authorization::{
     BOT_FOR_MACRO_USER_ID_HEADER, BOT_SCOPE_HEADER, BOT_TOKEN_HEADER, BotActingUserClaims,
-    BotAuthentication, BotAuthorizer, BotScope, HARNESS_FOR_MACRO_USER_ID_HEADER,
-    HARNESS_TOKEN_HEADER, HarnessAuthorizationOwner,
+    BotAuthentication, BotAuthorizer, BotScope, HARNESS_ACTING_USER_CREDENTIAL_HEADER,
+    HARNESS_FOR_MACRO_USER_ID_HEADER, HARNESS_TOKEN_HEADER, HarnessAuthorizationOwner,
     HarnessAuthorizerService, HarnessTokenAuthorization, InternalAuthConfig, JwtValidator,
     MacroAuthorizationError, MacroAuthorizationServiceImpl, MacroUserAuthentication,
     NoUserApiKeyAuthorizer, ResolvedBotActingUser, ValidatedIdentity,
@@ -752,15 +752,26 @@ fn as_harness(request_body: String) -> Request<Body> {
         .unwrap()
 }
 
-/// A harness request that forwards a verified acting-user claim, the way the
-/// daemon does for the user who mentioned the agent.
+/// A harness request that forwards an acting-user claim, as the daemon does.
 fn as_harness_for(user: &str, request_body: String) -> Request<Body> {
-    Request::post("/")
+    as_harness_for_credential(user, None, request_body)
+}
+
+/// Harness request with optional validated teammate credential (FakeJwtValidator
+/// uses the JWT string as the Macro user id).
+fn as_harness_for_credential(
+    user: &str,
+    credential: Option<&str>,
+    request_body: String,
+) -> Request<Body> {
+    let mut builder = Request::post("/")
         .header(header::CONTENT_TYPE, "application/json")
         .header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN)
-        .header(HARNESS_FOR_MACRO_USER_ID_HEADER, user)
-        .body(Body::from(request_body))
-        .unwrap()
+        .header(HARNESS_FOR_MACRO_USER_ID_HEADER, user);
+    if let Some(credential) = credential {
+        builder = builder.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
+    }
+    builder.body(Body::from(request_body)).unwrap()
 }
 
 fn as_user(user: &str, request_body: String) -> Request<Body> {
@@ -900,8 +911,9 @@ async fn a_harness_session_is_owned_by_its_verified_acting_user() {
 #[tokio::test]
 async fn a_harness_may_open_a_session_for_a_forwarded_teammate_with_a_grant() {
     let opener = Arc::new(RecordingOpener::default());
-    let request = as_harness_for(
+    let request = as_harness_for_credential(
         MEMBER,
+        Some(MEMBER),
         body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
     );
 
@@ -915,8 +927,23 @@ async fn a_harness_may_open_a_session_for_a_forwarded_teammate_with_a_grant() {
 #[tokio::test]
 async fn a_harness_may_not_open_a_session_for_a_forwarded_stranger() {
     let opener = Arc::new(RecordingOpener::default());
-    let request = as_harness_for(
+    let request = as_harness_for_credential(
         STRANGER,
+        Some(STRANGER),
+        body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
+    );
+
+    let response = router(opener.clone()).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(opener.opened.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_owner_may_not_open_a_teammate_session_with_only_a_forwarded_user_id() {
+    let opener = Arc::new(RecordingOpener::default());
+    let request = as_harness_for(
+        MEMBER,
         body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
     );
 

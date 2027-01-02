@@ -1,4 +1,5 @@
 use super::*;
+use macro_authorization::HARNESS_ACTING_USER_CREDENTIAL_HEADER;
 use crate::domain::error::Result as SessionResult;
 use crate::domain::ports::{AcceptedControl, ControlDisposition, QueuedControl};
 use axum::body::Body;
@@ -196,7 +197,11 @@ impl EntityAccessService for FakeAccess {
     }
 }
 
-async fn control_as_harness(session_owner: &str, acting_user: &str) -> StatusCode {
+async fn control_as_harness(
+    session_owner: &str,
+    acting_user: &str,
+    credential: Option<&str>,
+) -> StatusCode {
     let auth = MacroAuthorizationServiceImpl::new(
         FakeJwtValidator,
         InternalAuthConfig {
@@ -218,12 +223,16 @@ async fn control_as_harness(session_owner: &str, acting_user: &str) -> StatusCod
         }),
         MacroAuthorizationState::new(Arc::new(auth)),
     ));
+    let mut request = Request::post(format!("/{SESSION}/control"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN)
+        .header(HARNESS_FOR_MACRO_USER_ID_HEADER, acting_user);
+    if let Some(credential) = credential {
+        request = request.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
+    }
     router
         .oneshot(
-            Request::post(format!("/{SESSION}/control"))
-                .header(header::CONTENT_TYPE, "application/json")
-                .header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN)
-                .header(HARNESS_FOR_MACRO_USER_ID_HEADER, acting_user)
+            request
                 .body(Body::from(r#"{"type":"prompt","prompt":"go"}"#))
                 .unwrap(),
         )
@@ -234,20 +243,40 @@ async fn control_as_harness(session_owner: &str, acting_user: &str) -> StatusCod
 
 #[tokio::test]
 async fn an_owners_harness_may_control_the_owners_session_on_that_binding() {
-    assert_eq!(control_as_harness(OWNER, OWNER).await, StatusCode::OK);
+    assert_eq!(
+        control_as_harness(OWNER, OWNER, None).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
 async fn a_harness_may_control_a_teammates_session_when_forwarding_that_teammate() {
-    assert_eq!(control_as_harness(MEMBER, MEMBER).await, StatusCode::OK);
+    assert_eq!(
+        control_as_harness(MEMBER, MEMBER, Some(MEMBER)).await,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
 async fn a_harness_may_not_control_a_teammates_session_with_the_owners_acting_user() {
-    assert_eq!(control_as_harness(MEMBER, OWNER).await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        control_as_harness(MEMBER, OWNER, None).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn an_owner_may_not_control_a_teammates_session_with_only_a_forwarded_user_id() {
+    assert_eq!(
+        control_as_harness(MEMBER, MEMBER, None).await,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[tokio::test]
 async fn a_harness_may_not_control_a_strangers_session_on_that_binding() {
-    assert_eq!(control_as_harness(STRANGER, STRANGER).await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        control_as_harness(STRANGER, STRANGER, Some(STRANGER)).await,
+        StatusCode::FORBIDDEN
+    );
 }

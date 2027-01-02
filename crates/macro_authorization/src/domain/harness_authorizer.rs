@@ -8,9 +8,9 @@ use rootcause::Report;
 
 use super::{
     models::{
-        CredentialOrigin, HarnessAuthentication, HarnessAuthorizationOwner,
-        HarnessTokenAuthorization, MacroAuthorizationError, MacroUserAuthentication,
-        ResolvedBotActingUser,
+        CredentialOrigin, HarnessActingUserClaim, HarnessAuthentication,
+        HarnessAuthorizationOwner, HarnessTokenAuthorization, MacroAuthorizationError,
+        MacroUserAuthentication, ResolvedBotActingUser,
     },
     ports::{HarnessAuthorizationRepo, HarnessAuthorizer},
 };
@@ -34,19 +34,24 @@ where
 {
     /// Resolve and verify the user this harness request acts for.
     ///
-    /// A forwarded claim must name someone who may run agents on the harness: its
-    /// owner, or a user through a live direct or team grant. The default is the owner.
+    /// Resolve the verified acting user for this harness request.
+    ///
+    /// The harness owner may act without a teammate credential. Any other user
+    /// must match a validated Macro user credential and hold harness access.
     async fn resolve_acting_user(
         &self,
         token: &HarnessTokenAuthorization,
-        claim: Option<String>,
+        claim: HarnessActingUserClaim,
     ) -> Result<ResolvedBotActingUser, Report<MacroAuthorizationError>> {
         let HarnessAuthorizationOwner::User { user_id: owner } = &token.owner;
-        let user_id = claim.unwrap_or_else(|| owner.clone());
+        let claimed = claim.macro_user_id.as_deref().unwrap_or(owner.as_str());
+        if claimed != owner && !claim.verified_by_teammate_credential {
+            return Err(Report::new(MacroAuthorizationError::ActingUserNotAuthorized));
+        }
 
         let acting_user = self
             .repo
-            .find_user(&user_id)
+            .find_user(claimed)
             .await
             .map_err(|error| repository_error(error, "find harness acting user"))?
             .ok_or_else(|| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
@@ -73,7 +78,7 @@ where
     async fn authorize_harness(
         &self,
         harness_token: &str,
-        acting_user_claim: Option<String>,
+        acting_user_claim: HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         let token = self
             .repo

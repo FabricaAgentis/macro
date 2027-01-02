@@ -145,14 +145,10 @@ pub trait HarnessAuthorizationRepo: Clone + Send + Sync + 'static {
 /// Validates harness credentials and resolves verified acting-user identities.
 pub trait HarnessAuthorizer: Clone + Send + Sync + 'static {
     /// Authorize a harness token, verifying and resolving the acting user.
-    ///
-    /// `acting_user_claim` is an unverified Macro user id the daemon forwards
-    /// (a mention sender); absent, the acting user defaults to the harness
-    /// owner or, for team harnesses, its creator.
     fn authorize_harness(
         &self,
         harness_token: &str,
-        acting_user_claim: Option<String>,
+        acting_user_claim: super::models::HarnessActingUserClaim,
     ) -> impl Future<Output = Result<HarnessAuthentication, Report<MacroAuthorizationError>>> + Send;
 }
 
@@ -164,7 +160,7 @@ impl HarnessAuthorizer for NoHarnessAuthorizer {
     async fn authorize_harness(
         &self,
         _harness_token: &str,
-        _acting_user_claim: Option<String>,
+        _acting_user_claim: super::models::HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         Err(Report::new(MacroAuthorizationError::InvalidCredentials))
     }
@@ -230,7 +226,7 @@ pub trait MacroAuthorizationService: Clone + Send + Sync + 'static {
     fn authorize_harness(
         &self,
         _harness_token: &str,
-        _acting_user_claim: Option<String>,
+        _acting_user_claim: super::models::HarnessActingUserClaim,
     ) -> impl Future<Output = Result<HarnessAuthentication, Report<MacroAuthorizationError>>> + Send
     {
         async { Err(Report::new(MacroAuthorizationError::InvalidCredentials)) }
