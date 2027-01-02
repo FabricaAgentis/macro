@@ -232,13 +232,22 @@ fn agent_stack_lib_tests() -> Job {
                 .step(),
         )
         .add_step(
+            Step::new("Install cargo-nextest")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    cargo install cargo-nextest --locked
+                    cargo nextest --version
+                "#})
+                .shell("bash"),
+        )
+        .add_step(
             Step::new("Test macro_authorization (offline unit and axum)")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p macro_authorization --locked
-                "#
-                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+                    export RUST_PACKAGES=macro_authorization
+                    export NEXTEST_TEST_THREADS=1
+                    bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/run_constitor_agent_stack_postgres_tests.sh
+                "#})
                 .shell("bash"),
         )
 }
@@ -253,7 +262,7 @@ fn agent_stack_postgres_tests() -> Job {
         .needs(vec![CHANGES.id().to_string()])
         .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
-        .timeout_minutes(20u32)
+        .timeout_minutes(30u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).

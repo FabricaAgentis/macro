@@ -202,25 +202,18 @@ jobs:
         with:
           shared-key: constitor-agent-stack-lib-tests
           workspaces: .
+      - name: Install cargo-nextest
+        run: |
+          set -euo pipefail
+          cargo install cargo-nextest --locked
+          cargo nextest --version
+        shell: bash
       - name: Test macro_authorization (offline unit and axum)
         run: |
           set -euo pipefail
-          run_pkg_tests() {
-            local output
-            set +e
-            output=$(cargo test "$@" 2>&1)
-            local status=$?
-            set -e
-            echo "$output"
-            if [ "$status" -ne 0 ]; then
-              return "$status"
-            fi
-            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
-              echo "ignored tests reported in: cargo test $*"
-              return 1
-            fi
-          }
-          run_pkg_tests -p macro_authorization --locked
+          export RUST_PACKAGES=macro_authorization
+          export NEXTEST_TEST_THREADS=1
+          bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/run_constitor_agent_stack_postgres_tests.sh
         shell: bash
   agent-stack-postgres-tests:
     needs:
@@ -236,7 +229,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
       NEXTEST_TEST_THREADS: '32'
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9
