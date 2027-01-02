@@ -84,6 +84,7 @@ pub fn constitor_ci() -> Workflow {
         .add_job("storage-services", storage_services())
         .add_job("agent-stack-lib-tests", agent_stack_lib_tests())
         .add_job("agent-stack-postgres-tests", agent_stack_postgres_tests())
+        .add_job("agent-stack-deno-tests", agent_stack_deno_tests())
         .add_job("bots-postgres-tests", bots_postgres_tests())
         .add_job("ci-ok", ci_ok())
 }
@@ -333,13 +334,84 @@ fn agent_stack_postgres_tests() -> Job {
         .add_step(code_check_cloud_storage::configure_postgres())
         .add_step(code_check_cloud_storage::prepare_tests())
         .add_step(
+            Step::new("run tests")
+                .run(include_str!("scripts/run_constitor_agent_stack_postgres_tests.sh"))
+                .shell("bash"),
+        )
+}
+
+/// Deno / code-execution nextest pass (upstream `test_execution_runtime`), split out
+/// so the Postgres job is not blocked on a cold compile of code-mode crates.
+fn agent_stack_deno_tests() -> Job {
+    let mut postgres = code_check_cloud_storage::postgres_service();
+    postgres.image = POSTGRES_IMAGE.to_string();
+
+    Job::default()
+        .name("agent stack Deno tests")
+        .needs(vec![CHANGES.id().to_string()])
+        .cond(CHANGES.outputs.agent_stack.read().is_set())
+        .runs_on(runners::GITHUB_LINUX)
+        .timeout_minutes(60u32)
+        .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
+        .add_env(("REDIS_URI", "redis://127.0.0.1:6379"))
+        .add_env(("RUST_PACKAGES", AGENT_STACK_RUST_PACKAGES))
+        .add_env(("NEXTEST_RUN_DENO_TESTS", "true"))
+        .add_env(("CARGO_INCREMENTAL", "0"))
+        .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
+        .add_env(("CARGO_PROFILE_TEST_DEBUG", "0"))
+        .add_service("postgres", postgres)
+        .add_service("redis", code_check_cloud_storage::redis_service())
+        .add_step(steps::checkout(false, false))
+        .add_step(
+            Step::new("Prepare system dependencies and disk space")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+                    sudo apt-get update
+                    sudo apt-get install -y --no-install-recommends \
+                      build-essential pkg-config libssl-dev libcurl4-openssl-dev cmake clang protobuf-compiler
+                    df -h .
+                "#})
+                .shell("bash"),
+        )
+        .add_step(steps::setup_rust_light())
+        .add_step(
+            SwatinemRustCache::new("Cache Rust dependencies")
+                .shared_key("constitor-agent-stack-deno-tests")
+                .workspaces(".")
+                .step(),
+        )
+        .add_step(
+            Step::new("Install just, sqlx-cli, and cargo-nextest")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    cargo install just --locked
+                    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+                    cargo install cargo-nextest --locked
+                    cargo nextest --version
+                "#})
+                .shell("bash"),
+        )
+        .add_step(steps::setup_bun_pinned())
+        .add_step(
+            Step::new("Install JavaScript dependencies for code-mode assets")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    bun install --frozen-lockfile
+                    (cd packages/sdk && bun install --frozen-lockfile)
+                "#})
+                .shell("bash"),
+        )
+        .add_step(code_check_cloud_storage::configure_postgres())
+        .add_step(code_check_cloud_storage::prepare_tests())
+        .add_step(
             DenolandSetupDeno::new("Set up code execution runtime")
                 .deno_version("2.9.6")
                 .step(),
         )
         .add_step(
-            Step::new("run tests")
-                .run(include_str!("scripts/run_constitor_agent_stack_postgres_tests.sh"))
+            Step::new("Test Deno sandbox and authenticated SDK execution")
+                .run(include_str!("scripts/run_constitor_agent_stack_deno_tests.sh"))
                 .shell("bash"),
         )
 }
@@ -473,6 +545,7 @@ fn ci_ok() -> Job {
             "storage-services".to_string(),
             "agent-stack-lib-tests".to_string(),
             "agent-stack-postgres-tests".to_string(),
+            "agent-stack-deno-tests".to_string(),
             "bots-postgres-tests".to_string(),
         ])
         .cond(always())
@@ -498,6 +571,13 @@ fn ci_ok() -> Job {
                         .["agent-stack-postgres-tests"].result == "success" or
                         (
                           .["agent-stack-postgres-tests"].result == "skipped" and
+                          .changes.outputs.agent_stack == "false"
+                        )
+                      ) and
+                      (
+                        .["agent-stack-deno-tests"].result == "success" or
+                        (
+                          .["agent-stack-deno-tests"].result == "skipped" and
                           .changes.outputs.agent_stack == "false"
                         )
                       ) and
