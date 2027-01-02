@@ -233,7 +233,8 @@ jobs:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
-    timeout-minutes: 180
+      NEXTEST_TEST_THREADS: '32'
+    timeout-minutes: 360
     services:
       postgres:
         image: pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9
@@ -328,45 +329,74 @@ jobs:
           just initialize_dbs
           just setup_test_template
         shell: bash
+      - name: Compile agent_harness Postgres tests
+        run: |
+          set -euo pipefail
+          cargo test -p agent_harness --locked --no-run
+        shell: bash
       - name: Test macro_authorization Postgres
         run: |
           set -euo pipefail
           run_pkg_tests() {
-            local output
+            local log
+            log="$(mktemp)"
             set +e
-            output=$(cargo test "$@" 2>&1)
-            local status=$?
+            cargo test "$@" 2>&1 | tee "$log"
+            local status=${PIPESTATUS[0]}
             set -e
-            echo "$output"
             if [ "$status" -ne 0 ]; then
               return "$status"
             fi
-            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
               echo "ignored tests reported in: cargo test $*"
               return 1
             fi
           }
           run_pkg_tests -p macro_authorization --features postgres --locked -- --test-threads 1
         shell: bash
+      - name: configure postgres for concurrent tests
+        run: |
+          postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
+          if [ -z "$postgres_container" ]; then
+            echo "pgvector/pgvector:pg14 service container not found" >&2
+            docker ps
+            exit 1
+          fi
+
+          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          ALTER SYSTEM SET max_wal_size = '4GB';
+          ALTER SYSTEM SET checkpoint_timeout = '30min';
+          ALTER SYSTEM SET max_locks_per_transaction = 8192;
+          ALTER SYSTEM SET max_connections = 600;
+          SQL
+          docker restart "$postgres_container"
+          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
+            sleep 1
+          done
+          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"
       - name: Test agent_harness Postgres
         run: |
           set -euo pipefail
           run_pkg_tests() {
-            local output
+            local log
+            log="$(mktemp)"
             set +e
-            output=$(cargo test "$@" 2>&1)
-            local status=$?
+            cargo test "$@" 2>&1 | tee "$log"
+            local status=${PIPESTATUS[0]}
             set -e
-            echo "$output"
             if [ "$status" -ne 0 ]; then
               return "$status"
             fi
-            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
               echo "ignored tests reported in: cargo test $*"
               return 1
             fi
           }
-          run_pkg_tests -p agent_harness --locked
+          run_pkg_tests -p agent_harness --locked -- --test-threads "$NEXTEST_TEST_THREADS"
         shell: bash
       - name: configure postgres for concurrent tests
         run: |
@@ -396,16 +426,16 @@ jobs:
         run: |
           set -euo pipefail
           run_pkg_tests() {
-            local output
+            local log
+            log="$(mktemp)"
             set +e
-            output=$(cargo test "$@" 2>&1)
-            local status=$?
+            cargo test "$@" 2>&1 | tee "$log"
+            local status=${PIPESTATUS[0]}
             set -e
-            echo "$output"
             if [ "$status" -ne 0 ]; then
               return "$status"
             fi
-            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
               echo "ignored tests reported in: cargo test $*"
               return 1
             fi
@@ -416,16 +446,16 @@ jobs:
         run: |
           set -euo pipefail
           run_pkg_tests() {
-            local output
+            local log
+            log="$(mktemp)"
             set +e
-            output=$(cargo test "$@" 2>&1)
-            local status=$?
+            cargo test "$@" 2>&1 | tee "$log"
+            local status=${PIPESTATUS[0]}
             set -e
-            echo "$output"
             if [ "$status" -ne 0 ]; then
               return "$status"
             fi
-            if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
               echo "ignored tests reported in: cargo test $*"
               return 1
             fi

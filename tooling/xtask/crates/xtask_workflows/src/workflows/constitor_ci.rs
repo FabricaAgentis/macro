@@ -13,6 +13,7 @@ use gh_workflow::{
 
 use crate::workflows::actions::{DornyPathsFilter, SwatinemRustCache};
 use crate::workflows::code_check_cloud_storage;
+use crate::workflows::vars;
 use crate::workflows::{runners, steps};
 
 struct ChangesOutputs {
@@ -43,16 +44,16 @@ const PATHS_FILTER: StepHandle<PathsFilterOutputs> = StepHandle::new(
 
 const FAIL_ON_IGNORED_TESTS: &str = indoc::indoc! {r#"
     run_pkg_tests() {
-      local output
+      local log
+      log="$(mktemp)"
       set +e
-      output=$(cargo test "$@" 2>&1)
-      local status=$?
+      cargo test "$@" 2>&1 | tee "$log"
+      local status=${PIPESTATUS[0]}
       set -e
-      echo "$output"
       if [ "$status" -ne 0 ]; then
         return "$status"
       fi
-      if echo "$output" | grep -E 'test result:.*[1-9][0-9]* ignored'; then
+      if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
         echo "ignored tests reported in: cargo test $*"
         return 1
       fi
@@ -248,11 +249,12 @@ fn agent_stack_postgres_tests() -> Job {
         .needs(vec![CHANGES.id().to_string()])
         .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
-        .timeout_minutes(180u32)
+        .timeout_minutes(360u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).
         .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
+        .add_env(("NEXTEST_TEST_THREADS", vars::NEXTEST_TEST_THREADS))
         .add_env(("CARGO_INCREMENTAL", "0"))
         .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
         .add_env(("CARGO_PROFILE_TEST_DEBUG", "0"))
@@ -317,6 +319,14 @@ fn agent_stack_postgres_tests() -> Job {
                 .shell("bash"),
         )
         .add_step(
+            Step::new("Compile agent_harness Postgres tests")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    cargo test -p agent_harness --locked --no-run
+                "#})
+                .shell("bash"),
+        )
+        .add_step(
             Step::new("Test macro_authorization Postgres")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
@@ -326,13 +336,17 @@ fn agent_stack_postgres_tests() -> Job {
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
                 .shell("bash"),
         )
+        .add_step(code_check_cloud_storage::configure_postgres())
         .add_step(
             Step::new("Test agent_harness Postgres")
-                .run(indoc::indoc! {r#"
+                .run(indoc::indoc! {format!(
+                    r#"
                     set -euo pipefail
                     FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p agent_harness --locked
-                "#
+                    run_pkg_tests -p agent_harness --locked -- --test-threads {threads}
+                "#,
+                    threads = vars::NEXTEST_TEST_THREADS,
+                )
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
                 .shell("bash"),
         )
