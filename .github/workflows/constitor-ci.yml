@@ -230,6 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://user:password@localhost:5432/macrodb
+      REDIS_URI: redis://127.0.0.1:6379
       RUST_PACKAGES: macro_authorization agent_session agent_harness agent_harness_service document_storage_service
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -246,6 +247,11 @@ jobs:
         ports:
           - '5432:5432'
         options: --health-cmd pg_isready --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5 --shm-size 1g -v /dev/shm/pgdata:/var/lib/postgresql/data
+      redis:
+        image: redis:7
+        ports:
+          - '6379:6379'
+        options: --health-cmd "redis-cli ping" --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10

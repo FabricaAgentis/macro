@@ -258,12 +258,14 @@ fn agent_stack_postgres_tests() -> Job {
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).
         .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
+        .add_env(("REDIS_URI", "redis://127.0.0.1:6379"))
         .add_env(("RUST_PACKAGES", AGENT_STACK_RUST_PACKAGES))
         .add_env(("NEXTEST_TEST_THREADS", vars::NEXTEST_TEST_THREADS))
         .add_env(("CARGO_INCREMENTAL", "0"))
         .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
         .add_env(("CARGO_PROFILE_TEST_DEBUG", "0"))
         .add_service("postgres", postgres)
+        .add_service("redis", code_check_cloud_storage::redis_service())
         .add_step(steps::checkout(false, false))
         .add_step(
             Step::new("Prepare system dependencies and disk space")
