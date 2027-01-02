@@ -236,12 +236,7 @@ fn agent_stack_lib_tests() -> Job {
             Step::new("Install cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-                    mkdir -p "$dest"
-                    ver=0.9.101
-                    curl -LsSf \
-                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-                      | tar xz -C "$dest" cargo-nextest
+                    cargo install cargo-nextest --locked
                     cargo nextest --version
                 "#})
                 .shell("bash"),
@@ -281,7 +276,7 @@ fn agent_stack_postgres_tests() -> Job {
         .needs(vec![CHANGES.id().to_string()])
         .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
-        .timeout_minutes(30u32)
+        .timeout_minutes(60u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).
@@ -318,17 +313,11 @@ fn agent_stack_postgres_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-                    mkdir -p "$dest"
-                    ver=0.9.101
-                    curl -LsSf \
-                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-                      | tar xz -C "$dest" cargo-nextest
-                    cargo nextest --version
-                    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
-                    just --version
+                    cargo install just --locked
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                    sqlx --version
+                    # Upstream `test` installs cargo-nextest from the Nix dev shell (pkgs.cargo-nextest).
+                    cargo install cargo-nextest --locked
+                    cargo nextest --version
                 "#})
                 .shell("bash"),
         )
@@ -396,17 +385,10 @@ fn agent_stack_deno_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-                    mkdir -p "$dest"
-                    ver=0.9.101
-                    curl -LsSf \
-                      "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-                      | tar xz -C "$dest" cargo-nextest
-                    cargo nextest --version
-                    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
-                    just --version
+                    cargo install just --locked
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                    sqlx --version
+                    cargo install cargo-nextest --locked
+                    cargo nextest --version
                 "#})
                 .shell("bash"),
         )

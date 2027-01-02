@@ -205,12 +205,7 @@ jobs:
       - name: Install cargo-nextest
         run: |
           set -euo pipefail
-          dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-          mkdir -p "$dest"
-          ver=0.9.101
-          curl -LsSf \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar xz -C "$dest" cargo-nextest
+          cargo install cargo-nextest --locked
           cargo nextest --version
         shell: bash
       - name: Test macro_authorization (offline unit and axum)
@@ -247,7 +242,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
       NEXTEST_TEST_THREADS: '32'
-    timeout-minutes: 30
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9
@@ -294,17 +289,10 @@ jobs:
       - name: Install just, sqlx-cli, and cargo-nextest
         run: |
           set -euo pipefail
-          dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-          mkdir -p "$dest"
-          ver=0.9.101
-          curl -LsSf \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar xz -C "$dest" cargo-nextest
-          cargo nextest --version
-          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
-          just --version
+          cargo install just --locked
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          sqlx --version
+          cargo install cargo-nextest --locked
+          cargo nextest --version
         shell: bash
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -420,17 +408,10 @@ jobs:
       - name: Install just, sqlx-cli, and cargo-nextest
         run: |
           set -euo pipefail
-          dest="${CARGO_HOME:-$HOME/.cargo}/bin"
-          mkdir -p "$dest"
-          ver=0.9.101
-          curl -LsSf \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${ver}/cargo-nextest-${ver}-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar xz -C "$dest" cargo-nextest
-          cargo nextest --version
-          curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
-          just --version
+          cargo install just --locked
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          sqlx --version
+          cargo install cargo-nextest --locked
+          cargo nextest --version
         shell: bash
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
