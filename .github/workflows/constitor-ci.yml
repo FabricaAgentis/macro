@@ -230,11 +230,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://user:password@localhost:5432/macrodb
+      RUST_PACKAGES: macro_authorization agent_session agent_harness agent_harness_service document_storage_service
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
       NEXTEST_TEST_THREADS: '32'
-    timeout-minutes: 360
+    timeout-minutes: 20
     services:
       postgres:
         image: pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9
@@ -273,21 +274,13 @@ jobs:
         with:
           shared-key: constitor-harness-postgres-tests
           workspaces: .
-      - name: Install just and sqlx-cli
+      - name: Install just, sqlx-cli, and cargo-nextest
         run: |
           set -euo pipefail
           cargo install just --locked
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-        shell: bash
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.3.13'
-      - name: Install JavaScript dependencies for agent_harness_service tests
-        run: |
-          set -euo pipefail
-          bun install --frozen-lockfile
-          (cd packages/sdk && bun install --frozen-lockfile)
+          cargo install cargo-nextest --locked
+          cargo nextest --version
         shell: bash
       - name: configure postgres for concurrent tests
         run: |
@@ -313,9 +306,8 @@ jobs:
           done
           docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
           docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"
-      - name: prepare test databases
-        run: |
-          set -euo pipefail
+      - name: prepare tests
+        run: |-
           just setup_test_envs
           dated=0
           for env in $(find crates services -name .env -not -path '*/node_modules/*'); do
@@ -328,152 +320,10 @@ jobs:
           [ "$dated" -gt 0 ]
           just initialize_dbs
           just setup_test_template
-        shell: bash
-      - name: Compile agent_harness Postgres tests
+      - name: run tests
         run: |
           set -euo pipefail
-          cargo test -p agent_harness --locked --no-run
-        shell: bash
-      - name: Test macro_authorization Postgres
-        run: |
-          set -euo pipefail
-          run_pkg_tests() {
-            local log
-            log="$(mktemp)"
-            set +e
-            cargo test "$@" 2>&1 | tee "$log"
-            local status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 0 ]; then
-              return "$status"
-            fi
-            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
-              echo "ignored tests reported in: cargo test $*"
-              return 1
-            fi
-          }
-          run_pkg_tests -p macro_authorization --features postgres --locked -- --test-threads 1
-        shell: bash
-      - name: configure postgres for concurrent tests
-        run: |
-          postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
-          if [ -z "$postgres_container" ]; then
-            echo "pgvector/pgvector:pg14 service container not found" >&2
-            docker ps
-            exit 1
-          fi
-
-          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
-          ALTER SYSTEM SET fsync = off;
-          ALTER SYSTEM SET synchronous_commit = off;
-          ALTER SYSTEM SET full_page_writes = off;
-          ALTER SYSTEM SET max_wal_size = '4GB';
-          ALTER SYSTEM SET checkpoint_timeout = '30min';
-          ALTER SYSTEM SET max_locks_per_transaction = 8192;
-          ALTER SYSTEM SET max_connections = 600;
-          SQL
-          docker restart "$postgres_container"
-          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
-            sleep 1
-          done
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"
-      - name: Test agent_harness Postgres
-        run: |
-          set -euo pipefail
-          run_pkg_tests() {
-            local log
-            log="$(mktemp)"
-            set +e
-            cargo test "$@" 2>&1 | tee "$log"
-            local status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 0 ]; then
-              return "$status"
-            fi
-            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
-              echo "ignored tests reported in: cargo test $*"
-              return 1
-            fi
-          }
-          run_pkg_tests -p agent_harness --locked -- --test-threads "$NEXTEST_TEST_THREADS"
-        shell: bash
-      - name: configure postgres for concurrent tests
-        run: |
-          postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
-          if [ -z "$postgres_container" ]; then
-            echo "pgvector/pgvector:pg14 service container not found" >&2
-            docker ps
-            exit 1
-          fi
-
-          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
-          ALTER SYSTEM SET fsync = off;
-          ALTER SYSTEM SET synchronous_commit = off;
-          ALTER SYSTEM SET full_page_writes = off;
-          ALTER SYSTEM SET max_wal_size = '4GB';
-          ALTER SYSTEM SET checkpoint_timeout = '30min';
-          ALTER SYSTEM SET max_locks_per_transaction = 8192;
-          ALTER SYSTEM SET max_connections = 600;
-          SQL
-          docker restart "$postgres_container"
-          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
-            sleep 1
-          done
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"
-      - name: Test agent_session Postgres
-        run: |
-          set -euo pipefail
-          run_pkg_tests() {
-            local log
-            log="$(mktemp)"
-            set +e
-            cargo test "$@" 2>&1 | tee "$log"
-            local status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 0 ]; then
-              return "$status"
-            fi
-            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
-              echo "ignored tests reported in: cargo test $*"
-              return 1
-            fi
-          }
-          run_pkg_tests -p agent_session --locked -- --test-threads 4
-        shell: bash
-      - name: Test agent_harness_service and document_storage_service
-        run: |
-          set -euo pipefail
-          run_pkg_tests() {
-            local log
-            log="$(mktemp)"
-            set +e
-            cargo test "$@" 2>&1 | tee "$log"
-            local status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 0 ]; then
-              return "$status"
-            fi
-            if grep -E 'test result:.*[1-9][0-9]* ignored' "$log"; then
-              echo "ignored tests reported in: cargo test $*"
-              return 1
-            fi
-          }
-          run_pkg_tests -p agent_harness_service --lib --locked -- \
-            anthropic_gateway::brain:: \
-            captcha_gateway:: \
-            cognition::api::stream::chat_message:: \
-            cognition::service:: \
-            computers::default_agent:: \
-            computers::presence:: \
-            computers::screen::socket:: \
-            fireworks_gateway:: \
-            harness_bindings:: \
-            scheduling::routine_suggestions:: \
-            solver_runs:: \
-            --test-threads 4
-          run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
+          bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/run_constitor_agent_stack_postgres_tests.sh
         shell: bash
   bots-postgres-tests:
     needs:

@@ -63,6 +63,10 @@ const FAIL_ON_IGNORED_TESTS: &str = indoc::indoc! {r#"
 /// Digest-pinned PostgreSQL 14 image (pgvector), matching production major version.
 const POSTGRES_IMAGE: &str = "pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9";
 
+/// Packages exercised by the agent-stack Postgres job; same selection as upstream
+/// `run_tests.sh` with a fixed `RUST_PACKAGES` string.
+const AGENT_STACK_RUST_PACKAGES: &str = "macro_authorization agent_session agent_harness agent_harness_service document_storage_service";
+
 /// Build the workflow.
 pub fn constitor_ci() -> Workflow {
     Workflow::new("Constitor CI")
@@ -249,11 +253,12 @@ fn agent_stack_postgres_tests() -> Job {
         .needs(vec![CHANGES.id().to_string()])
         .cond(CHANGES.outputs.agent_stack.read().is_set())
         .runs_on(runners::GITHUB_LINUX)
-        .timeout_minutes(360u32)
+        .timeout_minutes(20u32)
         // Unset offline mode: these tests use `sqlx::query!` in their bodies, which the
         // test job compiles against live Postgres after migrations (same as
         // `code_check_cloud_storage` test job).
         .add_env(("DATABASE_URL", "postgres://user:password@localhost:5432/macrodb"))
+        .add_env(("RUST_PACKAGES", AGENT_STACK_RUST_PACKAGES))
         .add_env(("NEXTEST_TEST_THREADS", vars::NEXTEST_TEST_THREADS))
         .add_env(("CARGO_INCREMENTAL", "0"))
         .add_env(("CARGO_PROFILE_DEV_DEBUG", "0"))
@@ -280,108 +285,22 @@ fn agent_stack_postgres_tests() -> Job {
                 .step(),
         )
         .add_step(
-            Step::new("Install just and sqlx-cli")
+            Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     cargo install just --locked
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                "#})
-                .shell("bash"),
-        )
-        .add_step(steps::setup_bun_pinned())
-        .add_step(
-            Step::new("Install JavaScript dependencies for agent_harness_service tests")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    bun install --frozen-lockfile
-                    (cd packages/sdk && bun install --frozen-lockfile)
+                    # Upstream `test` installs cargo-nextest from the Nix dev shell (pkgs.cargo-nextest).
+                    cargo install cargo-nextest --locked
+                    cargo nextest --version
                 "#})
                 .shell("bash"),
         )
         .add_step(code_check_cloud_storage::configure_postgres())
+        .add_step(code_check_cloud_storage::prepare_tests())
         .add_step(
-            Step::new("prepare test databases")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    just setup_test_envs
-                    dated=0
-                    for env in $(find crates services -name .env -not -path '*/node_modules/*'); do
-                      if grep -q '^DATABASE_URL=' "$env"; then
-                        git ls-files -z -- "$(dirname "$env")" | xargs -0 -r touch -c -h
-                        dated=$((dated + 1))
-                      fi
-                    done
-                    echo "Rebuilding the $dated crates that check queries against the test database"
-                    [ "$dated" -gt 0 ]
-                    just initialize_dbs
-                    just setup_test_template
-                "#})
-                .shell("bash"),
-        )
-        .add_step(
-            Step::new("Compile agent_harness Postgres tests")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    cargo test -p agent_harness --locked --no-run
-                "#})
-                .shell("bash"),
-        )
-        .add_step(
-            Step::new("Test macro_authorization Postgres")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p macro_authorization --features postgres --locked -- --test-threads 1
-                "#
-                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
-                .shell("bash"),
-        )
-        .add_step(code_check_cloud_storage::configure_postgres())
-        .add_step(
-            Step::new("Test agent_harness Postgres")
-                .run(indoc::indoc! {format!(
-                    r#"
-                    set -euo pipefail
-                    FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p agent_harness --locked -- --test-threads {threads}
-                "#,
-                    threads = vars::NEXTEST_TEST_THREADS,
-                )
-                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
-                .shell("bash"),
-        )
-        .add_step(code_check_cloud_storage::configure_postgres())
-        .add_step(
-            Step::new("Test agent_session Postgres")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p agent_session --locked -- --test-threads 4
-                "#
-                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
-                .shell("bash"),
-        )
-        .add_step(
-            Step::new("Test agent_harness_service and document_storage_service")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p agent_harness_service --lib --locked -- \
-                      anthropic_gateway::brain:: \
-                      captcha_gateway:: \
-                      cognition::api::stream::chat_message:: \
-                      cognition::service:: \
-                      computers::default_agent:: \
-                      computers::presence:: \
-                      computers::screen::socket:: \
-                      fireworks_gateway:: \
-                      harness_bindings:: \
-                      scheduling::routine_suggestions:: \
-                      solver_runs:: \
-                      --test-threads 4
-                    run_pkg_tests -p document_storage_service --lib --locked -- --test-threads 4
-                "#
-                .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
+            Step::new("run tests")
+                .run(include_str!("scripts/run_constitor_agent_stack_postgres_tests.sh"))
                 .shell("bash"),
         )
 }
