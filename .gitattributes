@@ -18,6 +18,9 @@ vendor/chrono-tz/src/prebuilt/** linguist-generated=true
 # checkout (Git for Windows) of a `query_file!` source misses the cache.
 *.sql text eol=lf
 
+# CI shell helpers must stay LF; CRLF breaks `bash` on ubuntu-latest.
+tooling/xtask/crates/xtask_workflows/src/workflows/scripts/*.sh text eol=lf
+
 # MCP tool-list snapshots generated from the SDK by packages/sdk-mcp.
 packages/sdk-mcp/src/__snapshots__/** linguist-generated=true
 

@@ -234,7 +234,11 @@ fn agent_stack_lib_tests() -> Job {
         )
         .add_step(
             Step::new("Install cargo-nextest")
-                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_cargo_nextest.sh")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    cargo nextest --version
+                "#})
                 .shell("bash"),
         )
         .add_step(
@@ -307,7 +311,15 @@ fn agent_stack_postgres_tests() -> Job {
         )
         .add_step(
             Step::new("Install just, sqlx-cli, and cargo-nextest")
-                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    cargo nextest --version
+                    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
+                    just --version
+                    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+                    sqlx --version
+                "#})
                 .shell("bash"),
         )
         .add_step(steps::setup_bun_pinned())
@@ -372,7 +384,15 @@ fn agent_stack_deno_tests() -> Job {
         )
         .add_step(
             Step::new("Install just, sqlx-cli, and cargo-nextest")
-                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    curl -LsSf https://get.nexte.st/latest/linux | bash
+                    cargo nextest --version
+                    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$HOME/.cargo/bin"
+                    just --version
+                    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+                    sqlx --version
+                "#})
                 .shell("bash"),
         )
         .add_step(steps::setup_bun_pinned())
