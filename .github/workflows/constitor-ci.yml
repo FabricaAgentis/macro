@@ -211,9 +211,22 @@ jobs:
       - name: Test macro_authorization (offline unit and axum)
         run: |
           set -euo pipefail
-          export RUST_PACKAGES=macro_authorization
-          export NEXTEST_TEST_THREADS=1
-          bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/run_constitor_agent_stack_postgres_tests.sh
+          log="$(mktemp)"
+          set +e
+          cargo nextest run -p macro_authorization --locked --no-tests=pass \
+            --config 'profile.dev.package."*".debug=false' \
+            --test-threads 1 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          last_summary="$(grep '^[[:space:]]*Summary' "$log" | tail -1 || true)"
+          if [ -n "$last_summary" ] && echo "$last_summary" | grep -qE '[1-9][0-9]* skipped'; then
+            echo "nextest reported skipped tests" >&2
+            echo "$last_summary" >&2
+            exit 1
+          fi
         shell: bash
   agent-stack-postgres-tests:
     needs:
@@ -329,6 +342,10 @@ jobs:
           [ "$dated" -gt 0 ]
           just initialize_dbs
           just setup_test_template
+      - name: Set up code execution runtime
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.9.6'
       - name: run tests
         run: |
           set -euo pipefail

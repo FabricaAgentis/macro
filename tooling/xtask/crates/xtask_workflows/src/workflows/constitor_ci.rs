@@ -11,7 +11,7 @@ use gh_workflow::{
     WorkflowDispatch,
 };
 
-use crate::workflows::actions::{DornyPathsFilter, SwatinemRustCache};
+use crate::workflows::actions::{DenolandSetupDeno, DornyPathsFilter, SwatinemRustCache};
 use crate::workflows::code_check_cloud_storage;
 use crate::workflows::vars;
 use crate::workflows::{runners, steps};
@@ -244,9 +244,22 @@ fn agent_stack_lib_tests() -> Job {
             Step::new("Test macro_authorization (offline unit and axum)")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    export RUST_PACKAGES=macro_authorization
-                    export NEXTEST_TEST_THREADS=1
-                    bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/run_constitor_agent_stack_postgres_tests.sh
+                    log="$(mktemp)"
+                    set +e
+                    cargo nextest run -p macro_authorization --locked --no-tests=pass \
+                      --config 'profile.dev.package."*".debug=false' \
+                      --test-threads 1 2>&1 | tee "$log"
+                    status=${PIPESTATUS[0]}
+                    set -e
+                    if [ "$status" -ne 0 ]; then
+                      exit "$status"
+                    fi
+                    last_summary="$(grep '^[[:space:]]*Summary' "$log" | tail -1 || true)"
+                    if [ -n "$last_summary" ] && echo "$last_summary" | grep -qE '[1-9][0-9]* skipped'; then
+                      echo "nextest reported skipped tests" >&2
+                      echo "$last_summary" >&2
+                      exit 1
+                    fi
                 "#})
                 .shell("bash"),
         )
@@ -319,6 +332,11 @@ fn agent_stack_postgres_tests() -> Job {
         )
         .add_step(code_check_cloud_storage::configure_postgres())
         .add_step(code_check_cloud_storage::prepare_tests())
+        .add_step(
+            DenolandSetupDeno::new("Set up code execution runtime")
+                .deno_version("2.9.6")
+                .step(),
+        )
         .add_step(
             Step::new("run tests")
                 .run(include_str!("scripts/run_constitor_agent_stack_postgres_tests.sh"))
