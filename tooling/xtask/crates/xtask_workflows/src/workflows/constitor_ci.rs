@@ -234,11 +234,7 @@ fn agent_stack_lib_tests() -> Job {
         )
         .add_step(
             Step::new("Install cargo-nextest")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    cargo install cargo-nextest --locked
-                    cargo nextest --version
-                "#})
+                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_cargo_nextest.sh")
                 .shell("bash"),
         )
         .add_step(
@@ -311,14 +307,7 @@ fn agent_stack_postgres_tests() -> Job {
         )
         .add_step(
             Step::new("Install just, sqlx-cli, and cargo-nextest")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    cargo install just --locked
-                    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                    # Upstream `test` installs cargo-nextest from the Nix dev shell (pkgs.cargo-nextest).
-                    cargo install cargo-nextest --locked
-                    cargo nextest --version
-                "#})
+                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh")
                 .shell("bash"),
         )
         .add_step(steps::setup_bun_pinned())
@@ -383,13 +372,7 @@ fn agent_stack_deno_tests() -> Job {
         )
         .add_step(
             Step::new("Install just, sqlx-cli, and cargo-nextest")
-                .run(indoc::indoc! {r#"
-                    set -euo pipefail
-                    cargo install just --locked
-                    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                    cargo install cargo-nextest --locked
-                    cargo nextest --version
-                "#})
+                .run("bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh")
                 .shell("bash"),
         )
         .add_step(steps::setup_bun_pinned())

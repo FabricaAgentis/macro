@@ -203,10 +203,7 @@ jobs:
           shared-key: constitor-agent-stack-lib-tests
           workspaces: .
       - name: Install cargo-nextest
-        run: |
-          set -euo pipefail
-          cargo install cargo-nextest --locked
-          cargo nextest --version
+        run: bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_cargo_nextest.sh
         shell: bash
       - name: Test macro_authorization (offline unit and axum)
         run: |
@@ -287,12 +284,7 @@ jobs:
           shared-key: constitor-harness-postgres-tests
           workspaces: .
       - name: Install just, sqlx-cli, and cargo-nextest
-        run: |
-          set -euo pipefail
-          cargo install just --locked
-          cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          cargo install cargo-nextest --locked
-          cargo nextest --version
+        run: bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh
         shell: bash
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -406,12 +398,7 @@ jobs:
           shared-key: constitor-agent-stack-deno-tests
           workspaces: .
       - name: Install just, sqlx-cli, and cargo-nextest
-        run: |
-          set -euo pipefail
-          cargo install just --locked
-          cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          cargo install cargo-nextest --locked
-          cargo nextest --version
+        run: bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/install_constitor_agent_stack_cli.sh
         shell: bash
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
