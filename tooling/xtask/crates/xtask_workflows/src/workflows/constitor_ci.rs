@@ -296,6 +296,16 @@ fn agent_stack_postgres_tests() -> Job {
                 "#})
                 .shell("bash"),
         )
+        .add_step(steps::setup_bun_pinned())
+        .add_step(
+            Step::new("Install JavaScript dependencies for code-mode assets")
+                .run(indoc::indoc! {r#"
+                    set -euo pipefail
+                    bun install --frozen-lockfile
+                    (cd packages/sdk && bun install --frozen-lockfile)
+                "#})
+                .shell("bash"),
+        )
         .add_step(code_check_cloud_storage::configure_postgres())
         .add_step(code_check_cloud_storage::prepare_tests())
         .add_step(
