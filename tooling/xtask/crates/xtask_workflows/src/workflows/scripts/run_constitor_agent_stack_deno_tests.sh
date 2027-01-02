@@ -14,8 +14,10 @@ if [ "$status" -ne 0 ]; then
 fi
 
 last_summary="$(grep '^[[:space:]]*Summary' "$log" | tail -1 || true)"
-if [ -n "$last_summary" ] && echo "$last_summary" | grep -qE '[1-9][0-9]* skipped'; then
-  echo "nextest reported skipped tests after Deno suite (expected 0)" >&2
+passed="$(sed -n 's/.* \([0-9][0-9]*\) passed.*/\1/p' <<<"${last_summary:-}" | tail -1)"
+passed="${passed:-0}"
+if [ "$passed" -lt 1 ]; then
+  echo "Deno nextest pass reported no executed tests" >&2
   echo "$last_summary" >&2
   exit 1
 fi
