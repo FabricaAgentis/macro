@@ -346,7 +346,7 @@ jobs:
               return 1
             fi
           }
-          run_pkg_tests -p macro_authorization --features postgres --locked
+          run_pkg_tests -p macro_authorization --features postgres --locked -- --test-threads 1
         shell: bash
       - name: Test agent_harness Postgres
         run: |

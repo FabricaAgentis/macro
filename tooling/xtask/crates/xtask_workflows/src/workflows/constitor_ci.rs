@@ -321,7 +321,7 @@ fn agent_stack_postgres_tests() -> Job {
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
                     FAIL_ON_IGNORED_TESTS
-                    run_pkg_tests -p macro_authorization --features postgres --locked
+                    run_pkg_tests -p macro_authorization --features postgres --locked -- --test-threads 1
                 "#
                 .replace("FAIL_ON_IGNORED_TESTS", FAIL_ON_IGNORED_TESTS)})
                 .shell("bash"),
