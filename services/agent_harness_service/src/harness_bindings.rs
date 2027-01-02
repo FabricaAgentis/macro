@@ -103,6 +103,19 @@ impl HarnessBindings for PgHarnessBindings {
         Ok(repo.get_harness(harness).await?.map(|harness| harness.id))
     }
 
+    async fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> anyhow::Result<Option<MacroUserIdStr<'static>>> {
+        let repo = harnesses::outbound::pg_harness_repo::PgHarnessRepo::new(self.pool.clone());
+        let Some(user_id) = repo.runtime_user_for_bot(bot).await? else {
+            return Ok(None);
+        };
+        Ok(Some(
+            MacroUserIdStr::try_from(user_id).map_err(|error| anyhow::anyhow!(error))?,
+        ))
+    }
+
     async fn access_facts(
         &self,
         bot: BotId,

@@ -100,7 +100,7 @@ impl HarnessAuthorizer for FixtureHarness {
     async fn authorize_harness(
         &self,
         harness_token: &str,
-        _acting_user_claim: Option<String>,
+        _acting_user_claim: macro_authorization::HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         if harness_token != HARNESS_TOKEN {
             return Err(Report::new(MacroAuthorizationError::InvalidCredentials));

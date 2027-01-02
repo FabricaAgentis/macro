@@ -33,6 +33,8 @@ mod documents;
 mod folders_query;
 pub(crate) mod graphql_soup;
 mod health;
+#[cfg(test)]
+mod harness_acting_user;
 mod history;
 mod instructions;
 mod internal;

@@ -591,7 +591,7 @@ pub(crate) fn configure_postgres() -> Step<Run> {
 /// Set up test env files and databases. The pre-migrated template1 spares each
 /// `#[sqlx::test]` database from replaying every migration. Between them,
 /// [`DATE_LIVE_QUERY_CRATES`].
-fn prepare_tests() -> Step<Run> {
+pub(crate) fn prepare_tests() -> Step<Run> {
     Step::new("prepare tests").run(format!(
         "just setup_test_envs\n{DATE_LIVE_QUERY_CRATES}\njust initialize_dbs\njust setup_test_template"
     ))
@@ -614,6 +614,6 @@ echo "Rebuilding the $dated crates that check queries against the test database"
 [ "$dated" -gt 0 ]"#;
 
 /// Run the test suite (no AWS credentials; sccache uses Namespace's remote cache).
-fn run_tests() -> Step<Run> {
+pub(crate) fn run_tests() -> Step<Run> {
     Step::new("run tests").run(include_str!("scripts/run_tests.sh"))
 }

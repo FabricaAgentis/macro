@@ -72,9 +72,9 @@ async fn transient_create_retries_keep_identity_and_trigger_controls_keep_source
         }),
     };
     assert!(
-        matches!(api.create_session(&request, &sender).await, Err(ApiError::ThreadSessionExists { session: Some(existing) }) if existing == session)
+        matches!(api.create_session(&request, &sender, None).await, Err(ApiError::ThreadSessionExists { session: Some(existing) }) if existing == session)
     );
-    api.prompt(session, &sender, "hello", source, None)
+    api.prompt(session, &sender, None, "hello", source, None)
         .await
         .unwrap();
     let received = server.await.unwrap();
@@ -106,6 +106,7 @@ async fn a_call_the_service_never_answers_gives_up() {
         .prompt(
             AgentSessionId::new(),
             &sender,
+            None,
             "hello",
             macro_uuid::generate_uuid_v7(),
             None,

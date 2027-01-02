@@ -89,6 +89,12 @@ impl AgentSessionNotificationRecipient for OwnedSessions {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> SessionResult<model_owner::Owner> {
+        unreachable!()
+    }
 }
 
 async fn purge(recipient: &Arc<OwnedSessions>, uri: &str, headers: &[(&str, &str)]) -> StatusCode {
@@ -101,7 +107,7 @@ async fn purge(recipient: &Arc<OwnedSessions>, uri: &str, headers: &[(&str, &str
         SelfBotAuthorizer,
         NoUserApiKeyAuthorizer,
     )
-    .with_harness_authorizer(SelfHarnessAuthorizer);
+    .with_harness_authorizer(harness_authorizer());
     let router: Router = agent_session_control_router(AgentSessionControlState::new(
         Arc::clone(recipient),
         Arc::new(entity_access::domain::ports::NoOpEntityAccessService),

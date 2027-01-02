@@ -5,11 +5,13 @@ use axum::http::{Request, header};
 use chrono::Utc;
 use macro_authorization::{
     BOT_FOR_MACRO_USER_ID_HEADER, BOT_SCOPE_HEADER, BOT_TOKEN_HEADER, BotActingUserClaims,
-    BotAuthentication, BotAuthorizer, BotScope, HARNESS_FOR_MACRO_USER_ID_HEADER,
-    HARNESS_TOKEN_HEADER, HarnessAuthentication, HarnessAuthorizationOwner, HarnessAuthorizer,
-    InternalAuthConfig, JwtValidator, MacroAuthorizationError, MacroAuthorizationServiceImpl,
-    MacroUserAuthentication, NoUserApiKeyAuthorizer, ValidatedIdentity,
+    BotAuthentication, BotAuthorizer, BotScope, HARNESS_ACTING_USER_CREDENTIAL_HEADER,
+    HARNESS_FOR_MACRO_USER_ID_HEADER, HARNESS_TOKEN_HEADER, HarnessAuthorizationOwner,
+    HarnessAuthorizerService, HarnessTokenAuthorization, InternalAuthConfig, JwtValidator,
+    MacroAuthorizationError, MacroAuthorizationServiceImpl, MacroUserAuthentication,
+    NoUserApiKeyAuthorizer, ResolvedBotActingUser, ValidatedIdentity,
 };
+use macro_authorization::HarnessAuthorizationRepo;
 use rootcause::Report;
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
@@ -91,7 +93,9 @@ fn openapi_separates_a_missing_session_from_a_refused_one() {
 const BOT_TOKEN: &str = "mbot_self_test";
 const HARNESS_TOKEN: &str = "mhns_self_test";
 const OWNER: &str = "macro|owner@example.com";
+const MEMBER: &str = "macro|member@example.com";
 const STRANGER: &str = "macro|stranger@example.com";
+const HARNESS_REPO_TOKEN_ID: Uuid = Uuid::from_u128(0x7EA4);
 const TEAM_ID: Uuid = Uuid::from_u128(0x7EA3);
 
 #[derive(Clone, Default)]
@@ -161,45 +165,69 @@ impl BotAuthorizer for SelfBotAuthorizer {
     }
 }
 
-/// Accepts exactly [`HARNESS_TOKEN`] as [`harness_id::HarnessId::TEST_A`],
-/// acting for [`OWNER`].
+/// In-memory harness authorization facts for HTTP router tests.
 #[derive(Clone)]
-struct SelfHarnessAuthorizer;
+struct TestHarnessAuthorizationRepo {
+    member_may_use: bool,
+}
 
-impl HarnessAuthorizer for SelfHarnessAuthorizer {
-    async fn authorize_harness(
-        &self,
-        harness_token: &str,
-        acting_user_claim: Option<String>,
-    ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
-        if harness_token != HARNESS_TOKEN {
-            return Err(Report::new(MacroAuthorizationError::InvalidCredentials));
-        }
-        let macro_user_id =
-            MacroUserIdStr::try_from(acting_user_claim.unwrap_or_else(|| OWNER.to_owned()))
-                .map_err(|_| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
-        let user_id = macro_user_id.as_ref().to_owned();
-        Ok(HarnessAuthentication {
-            harness_id: harness_id::HarnessId::TEST_A,
-            token_id: Uuid::new_v4(),
-            owner: HarnessAuthorizationOwner::User {
-                user_id: user_id.clone(),
-            },
-            acting_user: MacroUserAuthentication {
-                origin: macro_authorization::CredentialOrigin::Harness,
-                agent_id: None,
-                agent_via: None,
-                routine_id: None,
-                macro_user_id,
-                user_context: model_user::UserContext {
-                    user_id,
-                    fusion_user_id: "fusion-owner".to_owned(),
-                    permissions: None,
-                    organization_id: None,
-                },
-            },
-        })
+fn resolved_user(macro_user_id: &str) -> ResolvedBotActingUser {
+    ResolvedBotActingUser {
+        macro_user_id: MacroUserIdStr::try_from(macro_user_id.to_string()).unwrap(),
+        fusion_user_id: "fusion-owner".to_owned(),
+        organization_id: None,
     }
+}
+
+impl HarnessAuthorizationRepo for TestHarnessAuthorizationRepo {
+    type Err = &'static str;
+
+    async fn find_valid_harness_token(
+        &self,
+        token: &str,
+    ) -> Result<Option<HarnessTokenAuthorization>, Self::Err> {
+        if token != HARNESS_TOKEN {
+            return Ok(None);
+        }
+        Ok(Some(HarnessTokenAuthorization {
+            harness_id: harness_id::HarnessId::TEST_A,
+            token_id: HARNESS_REPO_TOKEN_ID,
+            owner: HarnessAuthorizationOwner::User {
+                user_id: OWNER.to_owned(),
+            },
+            created_by: OWNER.to_owned(),
+        }))
+    }
+
+    async fn mark_harness_token_used(&self, token_id: Uuid) -> Result<(), Self::Err> {
+        assert_eq!(token_id, HARNESS_REPO_TOKEN_ID);
+        Ok(())
+    }
+
+    async fn find_user(
+        &self,
+        macro_user_id: &str,
+    ) -> Result<Option<ResolvedBotActingUser>, Self::Err> {
+        match macro_user_id {
+            OWNER | MEMBER | STRANGER => Ok(Some(resolved_user(macro_user_id))),
+            _ => Ok(None),
+        }
+    }
+
+    async fn user_may_use_harness(
+        &self,
+        harness_id: harness_id::HarnessId,
+        macro_user_id: &str,
+    ) -> Result<bool, Self::Err> {
+        assert_eq!(harness_id, harness_id::HarnessId::TEST_A);
+        Ok(self.member_may_use && macro_user_id == MEMBER)
+    }
+}
+
+fn harness_authorizer() -> HarnessAuthorizerService<TestHarnessAuthorizationRepo> {
+    HarnessAuthorizerService::new(TestHarnessAuthorizationRepo {
+        member_may_use: true,
+    })
 }
 
 /// Records opens and answers with a canned session row.
@@ -617,6 +645,12 @@ impl AgentSessionNotificationRecipient for RecordingControls {
     ) -> crate::domain::error::Result<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn session_owner(
+        &self,
+        _: AgentSessionId,
+    ) -> crate::domain::error::Result<Owner> {
+        unreachable!()
+    }
     async fn delete_user_sessions(
         &self,
         _: MacroUserIdStr<'static>,
@@ -666,7 +700,7 @@ fn router_with_controls(
         SelfBotAuthorizer,
         NoUserApiKeyAuthorizer,
     )
-    .with_harness_authorizer(SelfHarnessAuthorizer);
+    .with_harness_authorizer(harness_authorizer());
     agent_session_create_router(CreateSessionState::new(
         opener,
         Arc::new(bots),
@@ -718,15 +752,26 @@ fn as_harness(request_body: String) -> Request<Body> {
         .unwrap()
 }
 
-/// A harness request that forwards a verified acting-user claim, the way the
-/// daemon does for the user who mentioned the agent.
+/// A harness request that forwards an acting-user claim, as the daemon does.
 fn as_harness_for(user: &str, request_body: String) -> Request<Body> {
-    Request::post("/")
+    as_harness_for_credential(user, None, request_body)
+}
+
+/// Harness request with optional validated teammate credential (FakeJwtValidator
+/// uses the JWT string as the Macro user id).
+fn as_harness_for_credential(
+    user: &str,
+    credential: Option<&str>,
+    request_body: String,
+) -> Request<Body> {
+    let mut builder = Request::post("/")
         .header(header::CONTENT_TYPE, "application/json")
         .header(HARNESS_TOKEN_HEADER, HARNESS_TOKEN)
-        .header(HARNESS_FOR_MACRO_USER_ID_HEADER, user)
-        .body(Body::from(request_body))
-        .unwrap()
+        .header(HARNESS_FOR_MACRO_USER_ID_HEADER, user);
+    if let Some(credential) = credential {
+        builder = builder.header(HARNESS_ACTING_USER_CREDENTIAL_HEADER, credential);
+    }
+    builder.body(Body::from(request_body)).unwrap()
 }
 
 fn as_user(user: &str, request_body: String) -> Request<Body> {
@@ -849,10 +894,9 @@ async fn a_bot_may_not_name_another_bot() {
 #[tokio::test]
 async fn a_harness_session_is_owned_by_its_verified_acting_user() {
     let opener = Arc::new(RecordingOpener::default());
-    // The daemon forwards the mention sender as a verified acting-user claim;
-    // that user - not the token's default owner - owns the session.
+    // The daemon may forward the owner's id; only that user owns the session.
     let request = as_harness_for(
-        STRANGER,
+        OWNER,
         body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
     );
 
@@ -861,7 +905,52 @@ async fn a_harness_session_is_owned_by_its_verified_acting_user() {
     assert_eq!(response.status(), StatusCode::CREATED);
     let opened = opener.opened.lock().unwrap();
     assert_eq!(opened[0].bot_id, BotId::TEST_A);
-    assert!(matches!(&opened[0].owner, Owner::User(user) if user.as_ref() == STRANGER));
+    assert!(matches!(&opened[0].owner, Owner::User(user) if user.as_ref() == OWNER));
+}
+
+#[tokio::test]
+async fn a_harness_may_open_a_session_for_a_forwarded_teammate_with_a_grant() {
+    let opener = Arc::new(RecordingOpener::default());
+    let request = as_harness_for_credential(
+        MEMBER,
+        Some(MEMBER),
+        body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
+    );
+
+    let response = router(opener.clone()).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let opened = opener.opened.lock().unwrap();
+    assert!(matches!(&opened[0].owner, Owner::User(user) if user.as_ref() == MEMBER));
+}
+
+#[tokio::test]
+async fn a_harness_may_not_open_a_session_for_a_forwarded_stranger() {
+    let opener = Arc::new(RecordingOpener::default());
+    let request = as_harness_for_credential(
+        STRANGER,
+        Some(STRANGER),
+        body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
+    );
+
+    let response = router(opener.clone()).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(opener.opened.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_owner_may_not_open_a_teammate_session_with_only_a_forwarded_user_id() {
+    let opener = Arc::new(RecordingOpener::default());
+    let request = as_harness_for(
+        MEMBER,
+        body(Some(BotId::TEST_A.as_uuid()), "/srv/agent", None),
+    );
+
+    let response = router(opener.clone()).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(opener.opened.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -1759,6 +1848,7 @@ async fn an_external_open_carries_its_instructions() {
 }
 
 mod coding_preferences;
+mod harness_control;
 mod owned_purge;
 mod read;
 mod task;

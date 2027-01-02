@@ -19,3 +19,4 @@ until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
   sleep 1
 done
 docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_connections;"

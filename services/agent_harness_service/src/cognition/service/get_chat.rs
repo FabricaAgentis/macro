@@ -65,7 +65,6 @@ mod tests {
     use macro_db_migrator::MACRO_DB_MIGRATIONS;
     use sqlx::{Pool, Postgres};
 
-    #[ignore]
     #[sqlx::test(
         migrator = "MACRO_DB_MIGRATIONS",
         fixtures(path = "../fixtures", scripts("chat_example"))

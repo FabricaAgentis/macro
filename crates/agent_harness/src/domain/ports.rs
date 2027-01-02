@@ -113,6 +113,12 @@ pub trait HarnessBindings: Send + Sync + 'static {
         actor: Option<&MacroUserIdStr<'static>>,
     ) -> impl Future<Output = anyhow::Result<Option<RuntimeAccessFacts>>> + Send;
 
+    /// Who the runtime bound to `bot` authenticates as (the harness owner).
+    fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> impl Future<Output = anyhow::Result<Option<MacroUserIdStr<'static>>>> + Send;
+
     /// The sessions holding one of `acp_sessions` whose bot is bound to
     /// `harness` now, split into live and dormant ones in one query. Scoping
     /// by binding is the authorization: a runtime naming another harness's
@@ -422,6 +428,12 @@ pub trait RuntimeConnections: Send + Sync + 'static {
         bot: BotId,
         actor: Option<&MacroUserIdStr<'static>>,
     ) -> impl Future<Output = anyhow::Result<Option<RuntimeAccessFacts>>> + Send;
+
+    /// Who the runtime bound to `bot` authenticates as (the harness owner).
+    fn runtime_user_for_bot(
+        &self,
+        bot: BotId,
+    ) -> impl Future<Output = anyhow::Result<Option<MacroUserIdStr<'static>>>> + Send;
 
     /// Whether this process currently holds `harness`'s physical runtime socket.
     fn is_connected(&self, harness: HarnessId) -> bool;

@@ -153,7 +153,7 @@ impl MacroAuthorizationService for Credentials {
     async fn authorize_harness(
         &self,
         token: &str,
-        _claim: Option<String>,
+        _claim: macro_authorization::HarnessActingUserClaim,
     ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
         if token != HARNESS_TOKEN {
             return Err(Report::new(MacroAuthorizationError::InvalidCredentials));
