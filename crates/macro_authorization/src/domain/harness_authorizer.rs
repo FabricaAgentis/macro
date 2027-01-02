@@ -34,9 +34,8 @@ where
 {
     /// Resolve and verify the user this harness request acts for.
     ///
-    /// A forwarded claim must name the harness owner, or be omitted to default to
-    /// them. Teammates reach a shared harness through their own credentials; the
-    /// daemon must not mint another user's identity on someone else's machine.
+    /// A forwarded claim must name someone who may run agents on the harness: its
+    /// owner, or a user through a live direct or team grant. The default is the owner.
     async fn resolve_acting_user(
         &self,
         token: &HarnessTokenAuthorization,
@@ -45,16 +44,23 @@ where
         let HarnessAuthorizationOwner::User { user_id: owner } = &token.owner;
         let user_id = claim.unwrap_or_else(|| owner.clone());
 
-        if user_id != *owner {
-            return Err(Report::new(MacroAuthorizationError::ActingUserNotAuthorized));
-        }
-
         let acting_user = self
             .repo
             .find_user(&user_id)
             .await
             .map_err(|error| repository_error(error, "find harness acting user"))?
             .ok_or_else(|| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
+
+        let authorized = owner == acting_user.macro_user_id.as_ref()
+            || self
+                .repo
+                .user_may_use_harness(token.harness_id, acting_user.macro_user_id.as_ref())
+                .await
+                .map_err(|error| repository_error(error, "check harness access"))?;
+
+        if !authorized {
+            return Err(Report::new(MacroAuthorizationError::ActingUserNotAuthorized));
+        }
 
         Ok(acting_user)
     }

@@ -107,7 +107,7 @@ async fn purge(recipient: &Arc<OwnedSessions>, uri: &str, headers: &[(&str, &str
         SelfBotAuthorizer,
         NoUserApiKeyAuthorizer,
     )
-    .with_harness_authorizer(SelfHarnessAuthorizer);
+    .with_harness_authorizer(harness_authorizer());
     let router: Router = agent_session_control_router(AgentSessionControlState::new(
         Arc::clone(recipient),
         Arc::new(entity_access::domain::ports::NoOpEntityAccessService),

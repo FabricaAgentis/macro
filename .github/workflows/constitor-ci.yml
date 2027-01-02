@@ -205,7 +205,7 @@ jobs:
       - name: Install cargo-nextest
         run: |
           set -euo pipefail
-          cargo install cargo-nextest --locked
+          cargo install cargo-nextest --locked --version 0.9.101
           cargo nextest --version
         shell: bash
       - name: Test macro_authorization (offline unit and axum)
@@ -289,9 +289,9 @@ jobs:
       - name: Install just, sqlx-cli, and cargo-nextest
         run: |
           set -euo pipefail
-          cargo install just --locked
+          cargo install just --locked --version 1.60.0
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          cargo install cargo-nextest --locked
+          cargo install cargo-nextest --locked --version 0.9.101
           cargo nextest --version
         shell: bash
       - name: Setup Bun
@@ -408,9 +408,9 @@ jobs:
       - name: Install just, sqlx-cli, and cargo-nextest
         run: |
           set -euo pipefail
-          cargo install just --locked
+          cargo install just --locked --version 1.60.0
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-          cargo install cargo-nextest --locked
+          cargo install cargo-nextest --locked --version 0.9.101
           cargo nextest --version
         shell: bash
       - name: Setup Bun
@@ -523,7 +523,7 @@ jobs:
       - name: Install just and sqlx-cli
         run: |
           set -euo pipefail
-          cargo install just --locked
+          cargo install just --locked --version 1.60.0
           cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
         shell: bash
       - name: prepare test databases

@@ -236,7 +236,7 @@ fn agent_stack_lib_tests() -> Job {
             Step::new("Install cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    cargo install cargo-nextest --locked
+                    cargo install cargo-nextest --locked --version 0.9.101
                     cargo nextest --version
                 "#})
                 .shell("bash"),
@@ -313,10 +313,10 @@ fn agent_stack_postgres_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    cargo install just --locked
+                    cargo install just --locked --version 1.60.0
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
                     # Upstream `test` installs cargo-nextest from the Nix dev shell (pkgs.cargo-nextest).
-                    cargo install cargo-nextest --locked
+                    cargo install cargo-nextest --locked --version 0.9.101
                     cargo nextest --version
                 "#})
                 .shell("bash"),
@@ -385,9 +385,9 @@ fn agent_stack_deno_tests() -> Job {
             Step::new("Install just, sqlx-cli, and cargo-nextest")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    cargo install just --locked
+                    cargo install just --locked --version 1.60.0
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
-                    cargo install cargo-nextest --locked
+                    cargo install cargo-nextest --locked --version 0.9.101
                     cargo nextest --version
                 "#})
                 .shell("bash"),
@@ -456,7 +456,7 @@ fn bots_postgres_tests() -> Job {
             Step::new("Install just and sqlx-cli")
                 .run(indoc::indoc! {r#"
                     set -euo pipefail
-                    cargo install just --locked
+                    cargo install just --locked --version 1.60.0
                     cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
                 "#})
                 .shell("bash"),

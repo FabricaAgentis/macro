@@ -189,17 +189,33 @@ async fn explicit_owner_claim_becomes_the_acting_user() {
 }
 
 #[tokio::test]
-async fn rejects_forwarded_claims_for_teammates_on_a_shared_harness() {
+async fn verified_claim_becomes_the_acting_user_for_grant_holders() {
     let repo = FakeRepo::granted_to_member();
 
-    let result = HarnessAuthorizerService::new(repo.clone())
+    let authentication = HarnessAuthorizerService::new(repo.clone())
+        .authorize_harness(RAW_TOKEN, Some(MEMBER_ID.to_string()))
+        .await
+        .unwrap();
+
+    assert_eq!(authentication.acting_user.macro_user_id.as_ref(), MEMBER_ID);
+    let calls = repo.calls.lock().unwrap();
+    assert_eq!(calls.user_lookups, [MEMBER_ID]);
+    assert_eq!(
+        calls.access_lookups,
+        [(HarnessId::TEST_A, MEMBER_ID.to_string())]
+    );
+}
+
+#[tokio::test]
+async fn rejects_claims_for_users_without_access() {
+    let mut repo = FakeRepo::granted_to_member();
+    repo.user_may_use_harness = false;
+
+    let result = HarnessAuthorizerService::new(repo)
         .authorize_harness(RAW_TOKEN, Some(MEMBER_ID.to_string()))
         .await;
 
     assert_error(result, MacroAuthorizationError::ActingUserNotAuthorized);
-    let calls = repo.calls.lock().unwrap();
-    assert!(calls.user_lookups.is_empty());
-    assert!(calls.access_lookups.is_empty());
 }
 
 #[tokio::test]
@@ -240,4 +256,11 @@ async fn maps_repository_failures_to_unavailable() {
             .await;
         assert_error(result, MacroAuthorizationError::Unavailable);
     }
+
+    let result = HarnessAuthorizerService::new(
+        FakeRepo::granted_to_member().fail_at(Failure::UserMayUseHarness),
+    )
+    .authorize_harness(RAW_TOKEN, Some(MEMBER_ID.to_string()))
+    .await;
+    assert_error(result, MacroAuthorizationError::Unavailable);
 }

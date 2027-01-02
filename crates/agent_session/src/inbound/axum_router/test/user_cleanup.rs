@@ -86,7 +86,7 @@ async fn cleanup_requires_internal_credentials_not_user_bot_or_harness_authority
         SelfBotAuthorizer,
         NoUserApiKeyAuthorizer,
     )
-    .with_harness_authorizer(SelfHarnessAuthorizer);
+    .with_harness_authorizer(harness_authorizer());
     let router: Router = agent_session_control_router(AgentSessionControlState::new(
         recipient.clone(),
         Arc::new(entity_access::domain::ports::NoOpEntityAccessService),
